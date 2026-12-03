@@ -22,7 +22,7 @@ All query parameters are optional.
 </ParamField>
 
 <ParamField query="pageSize" type="integer" default="10">
-  Missing, invalid, or non-positive values use 10. Values above 100 are capped at 100.
+  1–100, capped at 100. Missing, invalid or non-positive values use the number of supplied IDs, or 10 when id is absent.
 </ParamField>
 
 <ParamField query="remark" type="string">
@@ -115,3 +115,7 @@ For example, `?status=idle` returns HTTP 400:
 ```
 
 A stopping session still occupies its running slot. Poll [Get Browser](/api-reference/cloud-browsers-get) until stopped before restarting or deleting it.
+
+<ParamField query="id" type="string[]">
+  Repeat id to select 1–100 profiles; unknown or inaccessible IDs are omitted. When pageSize is missing or invalid, its default is the number of supplied IDs, otherwise 10. region also accepts GLOBAL.
+</ParamField>

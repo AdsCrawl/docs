@@ -1,0 +1,53 @@
+---
+title: "Get cloud browser CDP endpoint"
+sidebarTitle: "CDP endpoint"
+description: "Get a signed WebSocket URL for a running persistent cloud browser. Connect Playwright, Puppeteer or raw CDP, with up to four connections per session."
+api: "GET /cloud-browsers/{id}/sessions/{sessionId}/cdp-endpoint"
+playground: "interactive"
+---
+
+`GET /cloud-browsers/{id}/sessions/{sessionId}/cdp-endpoint`
+
+Returns a CDP WebSocket URL for a `running` session. Authenticate with x-api-key, a signed-in session cookie, or Authorization: Bearer session JWT. Start tries to return this URL as `cdpBaseUrl`; call this endpoint when start did not return one, or when you need a fresh URL after the browser restarts or the session changes. Requires an active paid plan; issuing the URL is free.
+
+```bash
+curl --fail-with-body -sS \
+  "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/sessions/$SESSION_ID/cdp-endpoint" \
+  -H "x-api-key: $ADSCRAWL_API_KEY"
+```
+
+```json 200 OK
+{
+  "ok": true,
+  "webSocketDebuggerUrl": "wss://api.adscrawl.net/cloud-browser-runtime/<session-id>/cdp/devtools/browser/<id>?cdpToken=<cdp-token>"
+}
+```
+
+Connect with Playwright, Puppeteer, or a raw CDP client. The cloud browser accepts the CDP commands its policy allows; commands outside that set return a CDP error.
+
+```javascript
+// Playwright
+const browser = await chromium.connectOverCDP(webSocketDebuggerUrl);
+
+// Puppeteer
+const browser = await puppeteer.connect({ browserWSEndpoint: webSocketDebuggerUrl });
+// …when done:
+await browser.disconnect(); // disconnects only; call stop to end the session
+```
+
+- Up to 4 CDP connections per session; more returns `429 CLOUD_CDP_CONNECTION_LIMIT`.
+- You can reconnect with the same URL while the same browser instance runs. After a restart or a new session, request a new URL.
+- Anyone with the full URL can control the browser. Do not log or share it.
+
+| HTTP status | Meaning |
+| - | - |
+| `402` | `PAID_PLAN_REQUIRED` |
+| `404` | Browser or session not found |
+| `409` | `RUNTIME_NOT_READY`: the session is not running |
+| `503` | `CLOUD_CDP_UNSUPPORTED`: this browser's runtime does not support external CDP; restart the browser on an updated runtime |
+| `503` | `Cloud browser runtime is unavailable`: temporary; retry later |
+
+
+<ParamField path="id" type="string" required>Saved profile UUID.</ParamField>
+
+<ParamField path="sessionId" type="string" required>Current running session ID.</ParamField>

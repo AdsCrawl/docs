@@ -119,7 +119,8 @@
                   "api-reference/cloud-browsers-get",
                   "api-reference/cloud-browsers-create",
                   "api-reference/cloud-browsers-start",
-                  "api-reference/cloud-browsers-stop"
+                  "api-reference/cloud-browsers-stop",
+                  "api-reference/cloud-browsers-cdp-endpoint"
                 ]
               },
               {
