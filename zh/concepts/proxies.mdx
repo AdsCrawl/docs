@@ -44,7 +44,7 @@ description: "每个 AdsCrawl 浏览器都通过代理运行。了解如何使�
 </Tip>
 
 <Note>
-  对于使用 API key 启动云浏览器的调用者，`countryCode` **不可用**。API key 启动云浏览器需要在每次请求中提供明确的 `proxy` 对象。使用 Session/JWT Bearer 的调用者可以在启动云浏览器时使用 `countryCode`。
+  云浏览器在创建或更新配置时保存 `browserSettings.countryCode` 或 `browserSettings.proxy`，两者互斥；均省略时使用 GLOBAL。启动使用 API key 和空对象 `{}`，复用保存的设置。Session/JWT 不能代替这些配置管理接口的 API key。
 </Note>
 
 ### `proxy` - 使用你自己的代理

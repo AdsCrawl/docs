@@ -245,64 +245,13 @@ try {
 
 ## Persistent cloud browsers
 
-Cloud browser profiles retain their configuration after stop. API-key starts require an explicit, top-level custom proxy on every start, even when a proxy was saved in the profile.
+Use the current [Create](/api-reference/cloud-browsers-create) and [Start](/api-reference/cloud-browsers-start) APIs as separate operations. The former `launch` endpoint returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`; do not call SDK methods that still wrap it.
 
-Set `ADSCRAWL_PROXY_SERVER` to your HTTP or SOCKS5 proxy URL with an explicit port. If authentication is needed, also set `ADSCRAWL_PROXY_USERNAME` and `ADSCRAWL_PROXY_PASSWORD`.
+Save proxy, region, cookies and fingerprint in `browserSettings` on Create or Update. Start sends `{}` or the optional `includeCdp` flag. With no proxy or region saved, the profile uses GLOBAL. If your installed SDK still requires a proxy argument for Start, use the current HTTP API and [session examples](/guides/cloud-browser-sessions) instead of those obsolete parameters.
 
-```ts
-import { setTimeout as delay } from 'node:timers/promises';
-import AdsCrawl, {
-  AdsCrawlAPIError,
-  AdsCrawlConnectionError,
-  AdsCrawlTimeoutError,
-} from 'adscrawl';
+Start attempts to return `cdp.wsEndpoint` for automation and `runtime.connectUrl` for the profile owner to watch and interact through Live. Pause the Agent for login or verification, let the owner finish through Live, then reread the page before resuming. A CDP lookup failure does not mean browser startup failed: check the profile and retry the CDP endpoint without creating another profile.
 
-const client = new AdsCrawl();
-const server = process.env.ADSCRAWL_PROXY_SERVER;
-if (!server) throw new Error('Set ADSCRAWL_PROXY_SERVER to your proxy URL.');
-const username = process.env.ADSCRAWL_PROXY_USERNAME;
-const password = process.env.ADSCRAWL_PROXY_PASSWORD;
-if (Boolean(username) !== Boolean(password)) {
-  throw new Error('Set both proxy username and password, or neither.');
-}
-const proxy = username && password ? { server, username, password } : { server };
-
-async function stopAndWait(id: string) {
-  const end = Date.now() + 120_000;
-  while (Date.now() < end) {
-    try {
-      const stopped = await client.cloudBrowsers.stop(id, {
-        timeoutMs: Math.max(1, Math.min(10_000, end - Date.now())),
-      });
-      if (stopped.runtime.status === 'stopped') return;
-    } catch (error) {
-      const retryable = error instanceof AdsCrawlTimeoutError
-        || error instanceof AdsCrawlConnectionError
-        || (error instanceof AdsCrawlAPIError
-          && (error.code === 'CDP_SESSION_STARTING' || error.status >= 500));
-      if (!retryable) throw error;
-    }
-    const remaining = end - Date.now();
-    if (remaining > 0) await delay(Math.min(2000, remaining));
-  }
-  throw new Error(`Stop unconfirmed for ${id}; inspect the profile and retry stop.`);
-}
-
-const { id } = await client.cloudBrowsers.create({ remark: 'My workflow' });
-try {
-  await client.cloudBrowsers.start(id, { proxy });
-  const profile = await client.cloudBrowsers.get(id);
-  console.log({ id: profile.id, status: profile.runtime.status });
-  // profile.runtime.connectUrl opens the interactive browser in an
-  // authenticated browser signed in as the profile owner.
-} finally {
-  await stopAndWait(id);
-}
-```
-
-`cloudBrowsers.launch({ proxy, tabs?, cookies?, fingerprint? })` creates a persistent profile and starts it in one request. Failed launches can return a profile id in `AdsCrawlAPIError.id`; inspect and stop that profile. If no id was received, inspect `cloudBrowsers.list()` before repeating the launch.
-
-`cloudBrowsers.list({ page?, pageSize? })` includes pagination and saved/running quotas. A stop response with `runtime.status: 'stopping'` means shutdown is pending and quota is still reserved. Closing the viewer does not stop billing. The SDK covers API-key endpoints; profile configuration `PATCH`/`DELETE` and viewer authentication require a dashboard session.
+List, Get, Create, Update, Start, Stop and Delete use an API key; Live uses the profile owner's login session. Call Stop when finished. Billing ends at the first accepted stop; running capacity is released only at `stopped`. Use bounded polling for `stopping`.
 
 ## Configuration, deadlines, and cancellation
 
@@ -324,7 +273,7 @@ const result = await client.markdown(
 console.log(result);
 ```
 
-The API key defaults to `ADSCRAWL_API_KEY`. The API origin defaults to `ADSCRAWL_BASE_URL`, then `ADSCRAWL_API_URL`, then `https://api.adscrawl.net`. HTTP deadlines cover both the request and reading its response. Ordinary calls default to 90 seconds; `cloudBrowsers.launch()` defaults to 195 seconds to allow startup and server cleanup. For long tasks, set an HTTP deadline greater than the server task timeout.
+The API key defaults to `ADSCRAWL_API_KEY`. The API origin defaults to `ADSCRAWL_BASE_URL`, then `ADSCRAWL_API_URL`, then `https://api.adscrawl.net`. HTTP deadlines cover both the request and reading its response. Ordinary calls default to 90 seconds. The former `launch` endpoint is removed; use an HTTP deadline that covers the server startup wait for Start. For long tasks, set an HTTP deadline greater than the server task timeout.
 
 <Warning>
   Cancellation or a deadline does not prove remote work stopped.

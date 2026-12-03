@@ -44,109 +44,44 @@ starting → running → stopping → stopped
   **关闭查看器标签页不会停止计费。** 浏览器会继续运行并消耗积分，直到你显式调用 `POST /cloud-browsers/:id/stop`。使用完毕后，请务必通过 API 或 dashboard 停止浏览器。
 </Warning>
 
-## 两种创建和启动方式
+## 创建并启动
 
-### 方式一：先创建再启动
-
-当你希望保存配置文件供以后使用，或需要精细控制浏览器启动时间时，请使用此方式。
-
-<Steps>
-  <Step title="创建配置文件">
-    `POST /cloud-browsers` 保存配置文件配置并返回一个 `id`。此时浏览器**尚未**启动，不消耗运行配额。
-
-    ```bash
-    curl --fail-with-body -sS -X POST "https://api.adscrawl.net/cloud-browsers" \
-      -H "X-API-Key: YOUR_API_KEY" \
-      -H "Content-Type: application/json" \
-      -d '{
-        "remark": "work profile",
-        "browserSettings": {
-          "viewport": { "width": 1440, "height": 900 }
-        }
-      }'
-    ```
-  </Step>
-  <Step title="启动浏览器">
-    `POST /cloud-browsers/:id/start` 启动保存的配置文件。每次启动请求都**必须**传入代理，已保存的 `browserSettings.proxy`、上一次运行的代理以及 `countryCode` 都不能替代必需的顶层 `proxy` 字段。
-
-    ```bash
-    curl --fail-with-body -sS -X POST \
-      "https://api.adscrawl.net/cloud-browsers/BROWSER_ID/start" \
-      -H "X-API-Key: YOUR_API_KEY" \
-      -H "Content-Type: application/json" \
-      -d '{
-        "proxy": {
-          "server": "http://proxy.example.com:8080",
-          "username": "proxy-user",
-          "password": "proxy-password"
-        }
-      }'
-    ```
-
-    该端点会等待启动确认，仅在浏览器达到 `running` 状态后才返回 `200`。
-  </Step>
-</Steps>
-
-### 方式二：一步启动
-
-`POST /cloud-browsers/launch` 在单个请求中创建配置文件**并**启动浏览器，等待 `running` 状态后返回 `201`。当你希望无需单独的创建步骤即可立即打开浏览器时，请使用此方式。
+先创建保存的配置，再启动。创建不占运行名额；未指定代理或地区时使用 GLOBAL。
 
 ```bash
+curl --fail-with-body -sS https://api.adscrawl.net/cloud-browsers \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H 'Content-Type: application/json' \
+  --data '{"remark":"Agent workflow","browserSettings":{"countryCode":"GLOBAL"}}'
+
+# 将 Create 返回的 id 赋给 BROWSER_ID 后再启动。
 curl --fail-with-body -sS --max-time 200 \
-  -X POST "https://api.adscrawl.net/cloud-browsers/launch" \
-  -H "X-API-Key: YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "proxy": {
-      "server": "http://proxy.example.com:8080",
-      "username": "proxy-user",
-      "password": "proxy-password"
-    },
-    "tabs": ["https://example.com"]
-  }'
+  "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H 'Content-Type: application/json' --data '{}'
 ```
 
-<Warning>
-  每次调用 `POST /cloud-browsers/launch` 都会创建一个**新的配置文件**，没有幂等键。如果请求失败或响应丢失，在重试前请先检查 `GET /cloud-browsers`。切勿在未确认是否已创建配置文件的情况下自动重复失败的启动调用。
-</Warning>
+旧的 `POST /cloud-browsers/launch` 已移除，返回 `410 CLOUD_BROWSER_LAUNCH_REMOVED`。请分别调用 Create 和 Start。
 
-## 代理要求
+### CDP 自动化与 Live 人工接管
 
-代理规则因认证方式而异：
+启动默认尝试附带 `cdp` 对象，使用 `cdp.wsEndpoint` 连接 Playwright、Puppeteer、Codex 或 Claude Code 等 Agent。`runtime.connectUrl` 是同一浏览器的 Live 地址，可以观察运行过程。
 
-<Tabs>
-  <Tab title="API key (X-API-Key)">
-    每次启动请求（包括 `/launch` 和 `/start`）都**必须**包含一个有效的顶层 `proxy` 对象。已保存的 `browserSettings.proxy`、上一次运行的代理以及 `countryCode` 都不能替代它。
+遇到登录、验证码或需要人工判断时，暂停 Agent 的操作，将 Live 地址交给配置所有者。人工完成后，Agent 重新读取页面状态并继续。这样无需把登录密码或验证码写进提示词，但获得 CDP 访问的 Agent 仍能操作已登录会话。修改规划前先暂停当前动作，避免人和 Agent 同时操作。
 
-    ```json
-    {
-      "proxy": {
-        "server": "http://proxy.example.com:8080",
-        "username": "proxy-user",
-        "password": "proxy-password"
-      }
-    }
-    ```
-  </Tab>
-  <Tab title="Session / JWT Bearer">
-    Dashboard 和 JWT Bearer 调用者可以使用自定义 `proxy` 对象**或** `countryCode`（两位字母地区代码或 `"GLOBAL"`）。使用 session 认证启动时还需要同一用户拥有的活跃 API key 的 `apiKeyId`。
+`includeCdp: false` 跳过 CDP 获取。若启动成功但 `cdp` 为 `null`，检查顶层 `cdpErrorCode`，通过 [CDP endpoint](/zh/api-reference/cloud-browsers-cdp-endpoint) 重试获取，不要重复创建或重启浏览器。文件传输见 [CDP 与文件传输](/zh/guides/cloud-browser-cdp-files)。
 
-    ```json
-    {
-      "apiKeyId": "YOUR_API_KEY_ID",
-      "countryCode": "GLOBAL"
-    }
-    ```
-  </Tab>
-</Tabs>
+## 保存设置与认证
 
-<Warning>
-  代理失败时**绝不能**回退到直连。如果你的代理不可达，请修复它或等待服务恢复，切勿移除 proxy 字段来绕过错误。
-</Warning>
+列表、详情、创建、更新、启动、停止和删除配置接口使用 `x-api-key`。Live 查看器需要配置所有者的登录会话。CDP endpoint 与文件传输接口支持 API key 或同一账户的 Session 认证。
+
+在创建或更新时保存 `browserSettings.countryCode` 或 `browserSettings.proxy`。Start 使用 `{}` 复用配置，只接受可选的 `includeCdp`，不接受临时代理等覆盖字段。自定义代理的用户名和密码使用独立字段。
+
+Update 中提供的 `browserSettings` 会替换原设置，必须带上希望保留的可编辑字段；cookies-only 更新是局部更新的例外。`accounts` 数组会替换保存的登录列表。删除操作会永久删除已停止的配置和保存的数据。
 
 ## 积分计费
 
-云端浏览器按**每分钟 1 积分**计费，向上取整，从浏览器成功达到 `running` 状态开始，直到确认停止为止。返回 `202 stopping` 表示关机仍在进行中，积分会继续扣除，直到 `runtime.status` 变为 `stopped`。请使用有限重试循环轮询 `GET /cloud-browsers/:id` 以确认停止。
+云浏览器按每开始一分钟 1 积分计费，从浏览器就绪到首次接受停止请求为止。计费结束与释放运行名额是两个时点：运行名额在 `stopped` 确认后才释放。收到 `202 stopping` 时，用有限重试轮询 `GET /cloud-browsers/:id`。
 
 多次调用 stop 不会重复收费，对已停止的配置文件重复调用 stop 会返回 `200` 及 `runtime.status: "stopped"`，不额外收费。
 
@@ -159,10 +94,6 @@ curl --fail-with-body -sS --max-time 200 \
 
   <Card title="Create Profile" icon="plus" href="/zh/api-reference/cloud-browsers-create">
     保存新的浏览器配置文件而不启动运行时。
-  </Card>
-
-  <Card title="Launch" icon="rocket" href="/zh/api-reference/cloud-browsers-launch">
-    在一个请求中创建并启动浏览器，等待 running 状态。
   </Card>
 
   <Card title="Start" icon="play" href="/zh/api-reference/cloud-browsers-start">

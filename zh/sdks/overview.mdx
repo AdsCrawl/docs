@@ -30,7 +30,7 @@ sidebarTitle: "概览"
 
 - **API 密钥**：默认读取 `ADSCRAWL_API_KEY` 环境变量。你也可以在初始化客户端时显式传入。
 - **Base URL**：依次为 `ADSCRAWL_BASE_URL`、`ADSCRAWL_API_URL`，最后默认使用 `https://api.adscrawl.net`。
-- **HTTP 超时**：大多数调用默认 90 秒。`cloudBrowsers.launch()` 使用更长的默认值，以便启动和服务器清理。
+- **HTTP 超时**：大多数调用默认 90 秒。云浏览器使用独立的 Create 和 Start；旧 launch 接口已移除。
 
 所有 SDK 仅限服务器端使用。请勿将 API 密钥暴露在前端打包文件中。
 

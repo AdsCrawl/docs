@@ -38,7 +38,7 @@ All SDKs resolve configuration in the same order:
 
 - **API key:** defaults to the `ADSCRAWL_API_KEY` environment variable. You can also pass it explicitly during client initialization.
 - **Base URL:** defaults to `ADSCRAWL_BASE_URL`, then `ADSCRAWL_API_URL`, then `https://api.adscrawl.net`.
-- **HTTP timeout:** defaults to 90 seconds for most calls. `cloudBrowsers.launch()` uses a longer default to allow startup and server cleanup.
+- **HTTP timeout:** defaults to 90 seconds for most calls. Cloud Browsers use separate Create and Start operations; the former launch endpoint is removed.
 
 All SDKs are server-side only. Do not expose your API key in frontend bundles.
 
@@ -58,7 +58,7 @@ All SDKs resolve configuration in the same order:
 
 - **API key:** defaults to the `ADSCRAWL_API_KEY` environment variable. You can also pass it explicitly during client initialization.
 - **Base URL:** defaults to `ADSCRAWL_BASE_URL`, then `ADSCRAWL_API_URL`, then `https://api.adscrawl.net`.
-- **HTTP timeout:** defaults to 90 seconds for most calls. `cloudBrowsers.launch()` uses a longer default to allow startup and server cleanup.
+- **HTTP timeout:** defaults to 90 seconds for most calls. Cloud Browsers use separate Create and Start operations; the former launch endpoint is removed.
 
 All SDKs are server-side only. Do not expose your API key in frontend bundles.
 

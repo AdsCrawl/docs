@@ -15,14 +15,14 @@ AdsCrawl 提供三种浏览器任务端点，每种针对不同输出优化：
 `POST /html` 渲染目标页面并以三种内容模式之一返回：
 
 - **`html`**（默认）：完整的渲染页面 HTML，或在设置了 `selector` 时仅返回匹配元素
-- **`markdown`**：通过 Readability 提取的文章内容，转换为 Markdown
-- **`json`**：结构化的 Readability 文章对象，包含 `title`、`byline`、`excerpt`、`textContent`、`length` 等字段
+- **`markdown`**：页面 Markdown；使用 `extractionMode: "article"` 提取文章正文
+- **`json`**：提取出的顶层对象，字段由页面内容决定。使用 `formats` 中的 JSON 配置对象指定 `prompt` 和 `schema`，不要假设存在固定文章字段。`formats` 与 `contentMode` 互斥。
 
 大多数 HTML 提取任务使用 `waitUntil: "domcontentloaded"` 即可，它比等待图片和样式表加载更快。仅在页面加载后通过 XHR 获取所需内容时，才切换到 `"networkidle"`。
 
 ### 截图
 
-`POST /screenshot` 捕获渲染页面的 PNG 图像，并直接以 `image/png` 格式流式返回。关键选项：
+`POST /screenshot` 返回 JSON，其中 `screenshot` 是公开 HTTPS PNG 地址。再对该地址发送 GET 下载图片，不要附带 API key 或 Cookie。关键选项：
 
 - **`fullPage: true`**（默认）：捕获整个可滚动页面
 - **`selector`**：仅捕获匹配 CSS 选择器的第一个元素；如果选择器未匹配则返回 `422 CONTENT_SELECTOR_NOT_FOUND`
@@ -39,7 +39,7 @@ AdsCrawl 维护一个现成站点模板目录（例如 `similarweb-overview`、`
 
 ## 积分机制
 
-每个浏览器任务请求扣除 1 积分。扣费发生在**验证通过后**（因此错误请求免费）但**浏览器启动前**（因此导航失败仍会消耗 1 积分）。在执行大批量任务前，请在 [dashboard](https://app.adscrawl.net/dashboard/) 中检查余额。
+`POST /html` 选择 JSON 提取时每次消耗 5 积分，其他 HTML 输出、截图和 SPA 提取每次消耗 1 积分。扣费发生在验证通过后、执行开始前；后续执行失败不会退还已消耗积分。在执行大批量任务前，请在 [dashboard](https://app.adscrawl.net/dashboard/) 中检查余额。
 
 ## 代理行为
 

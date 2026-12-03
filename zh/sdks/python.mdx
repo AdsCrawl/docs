@@ -159,26 +159,13 @@ finally:
 
 ## 持久化云浏览器
 
-```python
-import os
-from adscrawl import AdsCrawl
+使用当前 [Create](/zh/api-reference/cloud-browsers-create) 和 [Start](/zh/api-reference/cloud-browsers-start) 接口分别创建、启动配置。旧的 `launch` 接口已返回 `410 CLOUD_BROWSER_LAUNCH_REMOVED`，不要调用仍封装该接口的 SDK 方法。
 
-client = AdsCrawl()
-server = os.environ["ADSCRAWL_PROXY_SERVER"]
-proxy = {"server": server}
-launched = client.cloud_browsers.launch({
-    "proxy": proxy,
-    "tabs": ["https://www.adscrawl.net"],
-})
-browser_id = launched["id"]
-try:
-    profile = client.cloud_browsers.get(browser_id)
-    print(profile["id"], profile["runtime"]["status"])
-finally:
-    client.cloud_browsers.stop(browser_id)
-```
+创建或更新时保存 `browserSettings` 中的代理、地区、Cookie 和指纹设置；Start 发送 `{}`，或设置 `includeCdp`。未设置代理或地区时使用 GLOBAL。若已安装 SDK 的类型或方法仍要求在 Start 传代理，使用当前 HTTP 接口和 [会话示例](/zh/guides/cloud-browser-sessions)，不要依赖旧参数约定。
 
-通过 API 密钥启动和创建都需要在每次请求时提供顶级自定义 `proxy`。`stopping` 响应不能确认关闭，请轮询 `get()` 直到状态变为 `stopped`。启动失败时，清理 ID 可能作为 `AdsCrawlAPIError.id` 暴露。
+Start 默认尝试返回 `cdp.wsEndpoint` 供自动化连接，`runtime.connectUrl` 供配置所有者实时查看和人工操作。遇到登录或验证码时，暂停 Agent，人工通过 Live 完成后再重新读取页面继续。CDP 获取失败不代表浏览器启动失败，查询状态后重试 CDP endpoint，避免重复创建。
+
+列表、详情、创建、更新、启动、停止和删除使用 API key；Live 使用配置所有者的登录会话。结束后调用 Stop。计费在首次接受停止请求时结束，运行名额在 `stopped` 后释放，`stopping` 需要有限轮询。
 
 ## 异步客户端
 

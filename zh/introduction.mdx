@@ -10,7 +10,7 @@ AdsCrawl 为你的应用提供完整的浏览器运行环境，并内置住宅�
 
 AdsCrawl 通过统一的基础 URL（`https://api.adscrawl.net`）提供五项核心能力：
 
-- **HTML 提取** —— 从任意 URL 获取完整渲染后的 HTML，或使用内置 Readability 解析器提取整洁的 Markdown 和结构化文章 JSON。
+- **HTML 提取** —— 从任意 URL 获取完整渲染后的 HTML，或提取页面/文章 Markdown，以及可通过 prompt 和 schema 配置的结构化 JSON。
 - **结构化数据提取** —— 通过 CSS 选择器或拦截的网络响应，从动态单页应用中提取特定字段。此外还提供针对热门目标的预置站点模板。
 - **截图** —— 捕获整页 PNG 截图，或通过 CSS 选择器截取单个元素。
 - **远程 CDP** —— 创建专属 Chromium 会话，通过 Chrome DevTools Protocol 连接 Playwright 或 Puppeteer，实现脚本化的多步浏览器自动化。
@@ -50,7 +50,7 @@ AdsCrawl 通过统一的基础 URL（`https://api.adscrawl.net`）提供五项�
 
 1. **发送请求** —— 你的服务器发送 HTTP 请求，携带 API 密钥和目标 URL（以及可选参数，如 `waitUntil`、`contentMode` 或 `countryCode`）。
 2. **浏览器渲染页面** —— AdsCrawl 启动一个 Chromium 实例，通过住宅代理路由流量，注入你指定的 Cookie 或指纹设置，并等待页面达到你请求的加载状态。
-3. **获取数据** —— 渲染后的 HTML、Markdown、JSON、PNG 图像或 CDP 会话 URL 直接通过 HTTP 响应返回。同步 API 无需轮询或 webhook 步骤。
+3. **获取数据** —— HTML、Markdown、JSON 或 CDP 会话信息通过响应返回。截图接口返回带公开 PNG 地址的 JSON，随后通过 GET 下载图片，无需附带 API key。
 
 对于需要保持状态的工作流（例如脚本化导航、表单提交、多步登录流程），请使用远程 CDP 或云浏览器 API，它们可以在多个请求之间保持浏览器活跃。
 
