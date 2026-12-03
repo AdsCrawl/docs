@@ -101,5 +101,5 @@ The following hard limits apply to all API requests. Requests that exceed these 
 |---|---|
 | Request body size | 1 MiB maximum |
 | `timeoutMs` parameter | 3,600,000 ms (1 hour) maximum |
-| Cloud Browser Start body | Empty object or optional `includeCdp`; no `tabs` or settings overrides |
+| Cloud Browser Start body | Empty object, optional `includeCdp` and matching `apiKeyId`; other fields do not override saved settings |
 | Cookie list (`cookies` array) | Up to 10,000 entries, within the 1 MiB request body cap |

@@ -65,11 +65,11 @@ The former `POST /cloud-browsers/launch` returns `410 CLOUD_BROWSER_LAUNCH_REMOV
 
 ### CDP automation and Live human handoff
 
-Start attempts to include a `cdp` object by default. Connect Playwright, Puppeteer or an Agent such as Codex or Claude Code through `cdp.wsEndpoint`. Open `runtime.connectUrl` to watch the same browser through Live.
+Start attempts to return `runtime.cdpBaseUrl` by default. Connect Playwright, Puppeteer or an Agent such as Codex or Claude Code through `runtime.cdpBaseUrl`. Open `runtime.connectUrl` to watch the same browser through Live.
 
 When login, verification or a human decision is needed, pause the Agent and return the Live URL to the profile owner. After the person finishes, reread the page and resume. This keeps passwords and verification codes out of the prompt; an Agent with CDP access can still operate the authenticated session. Pause current actions before adjusting the plan so the person and Agent do not act simultaneously.
 
-Set `includeCdp: false` to skip CDP lookup. If Start succeeds but `cdp` is `null`, inspect the top-level `cdpErrorCode` and retry the [CDP endpoint](/api-reference/cloud-browsers-cdp-endpoint), without recreating or restarting the browser. See [CDP and file transfer](/guides/cloud-browser-cdp-files) for upload and download leases.
+Set `includeCdp: false` to skip CDP lookup. If Start succeeds but `runtime.cdpBaseUrl` is `null`, inspect the top-level `cdpErrorCode` and retry the [CDP endpoint](/api-reference/cloud-browsers-cdp-endpoint), without recreating or restarting the browser. See [CDP and file transfer](/guides/cloud-browser-cdp-files) for upload and download leases.
 
 ## Saved settings and authentication
 

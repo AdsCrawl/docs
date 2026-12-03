@@ -163,7 +163,7 @@ Use the current [Create](/api-reference/cloud-browsers-create) and [Start](/api-
 
 Save proxy, region, cookies and fingerprint in `browserSettings` on Create or Update. Start sends `{}` or the optional `includeCdp` flag. With no proxy or region saved, the profile uses GLOBAL. If your installed SDK still requires a proxy argument for Start, use the current HTTP API and [session examples](/guides/cloud-browser-sessions) instead of those obsolete parameters.
 
-Start attempts to return `cdp.wsEndpoint` for automation and `runtime.connectUrl` for the profile owner to watch and interact through Live. Pause the Agent for login or verification, let the owner finish through Live, then reread the page before resuming. A CDP lookup failure does not mean browser startup failed: check the profile and retry the CDP endpoint without creating another profile.
+Start attempts to return `runtime.cdpBaseUrl` for automation and `runtime.connectUrl` for the profile owner to watch and interact through Live. Pause the Agent for login or verification, let the owner finish through Live, then reread the page before resuming. A CDP lookup failure does not mean browser startup failed: check the profile and retry the CDP endpoint without creating another profile.
 
 List, Get, Create, Update, Start, Stop and Delete use an API key; Live uses the profile owner's login session. Call Stop when finished. Billing ends at the first accepted stop; running capacity is released only at `stopped`. Use bounded polling for `stopping`.
 

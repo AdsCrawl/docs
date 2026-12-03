@@ -65,17 +65,17 @@ curl --fail-with-body -sS --max-time 200 \
 
 ### CDP 自动化与 Live 人工接管
 
-启动默认尝试附带 `cdp` 对象，使用 `cdp.wsEndpoint` 连接 Playwright、Puppeteer、Codex 或 Claude Code 等 Agent。`runtime.connectUrl` 是同一浏览器的 Live 地址，可以观察运行过程。
+启动默认尝试返回 `runtime.cdpBaseUrl`，使用该完整 WebSocket 地址 连接 Playwright、Puppeteer、Codex 或 Claude Code 等 Agent。`runtime.connectUrl` 是同一浏览器的 Live 地址，可以观察运行过程。
 
 遇到登录、验证码或需要人工判断时，暂停 Agent 的操作，将 Live 地址交给配置所有者。人工完成后，Agent 重新读取页面状态并继续。这样无需把登录密码或验证码写进提示词，但获得 CDP 访问的 Agent 仍能操作已登录会话。修改规划前先暂停当前动作，避免人和 Agent 同时操作。
 
-`includeCdp: false` 跳过 CDP 获取。若启动成功但 `cdp` 为 `null`，检查顶层 `cdpErrorCode`，通过 [CDP endpoint](/zh/api-reference/cloud-browsers-cdp-endpoint) 重试获取，不要重复创建或重启浏览器。文件传输见 [CDP 与文件传输](/zh/guides/cloud-browser-cdp-files)。
+`includeCdp: false` 跳过 CDP 获取。若启动成功但 `runtime.cdpBaseUrl` 为 `null`，检查顶层 `cdpErrorCode`，通过 [CDP endpoint](/zh/api-reference/cloud-browsers-cdp-endpoint) 重试获取，不要重复创建或重启浏览器。文件传输见 [CDP 与文件传输](/zh/guides/cloud-browser-cdp-files)。
 
 ## 保存设置与认证
 
 列表、详情、创建、更新、启动、停止和删除配置接口使用 `x-api-key`。Live 查看器需要配置所有者的登录会话。CDP endpoint 与文件传输接口支持 API key 或同一账户的 Session 认证。
 
-在创建或更新时保存 `browserSettings.countryCode` 或 `browserSettings.proxy`。Start 使用 `{}` 复用配置，只接受可选的 `includeCdp`，不接受临时代理等覆盖字段。自定义代理的用户名和密码使用独立字段。
+在创建或更新时保存 `browserSettings.countryCode` 或 `browserSettings.proxy`。Start 使用 `{}` 复用配置，可选传入 `includeCdp`，以及与当前 API key 匹配的 `apiKeyId`。临时代理等覆盖字段不会修改保存的配置。自定义代理的用户名和密码使用独立字段。
 
 Update 中提供的 `browserSettings` 会替换原设置，必须带上希望保留的可编辑字段；cookies-only 更新是局部更新的例外。`accounts` 数组会替换保存的登录列表。删除操作会永久删除已停止的配置和保存的数据。
 

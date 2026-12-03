@@ -171,7 +171,7 @@ try {
 
 创建或更新时保存 `browserSettings` 中的代理、地区、Cookie 和指纹设置；Start 发送 `{}`，或设置 `includeCdp`。未设置代理或地区时使用 GLOBAL。若已安装 SDK 的类型或方法仍要求在 Start 传代理，使用当前 HTTP 接口和 [会话示例](/zh/guides/cloud-browser-sessions)，不要依赖旧参数约定。
 
-Start 默认尝试返回 `cdp.wsEndpoint` 供自动化连接，`runtime.connectUrl` 供配置所有者实时查看和人工操作。遇到登录或验证码时，暂停 Agent，人工通过 Live 完成后再重新读取页面继续。CDP 获取失败不代表浏览器启动失败，查询状态后重试 CDP endpoint，避免重复创建。
+Start 默认尝试返回 `runtime.cdpBaseUrl` 供自动化连接，`runtime.connectUrl` 供配置所有者实时查看和人工操作。遇到登录或验证码时，暂停 Agent，人工通过 Live 完成后再重新读取页面继续。CDP 获取失败不代表浏览器启动失败，查询状态后重试 CDP endpoint，避免重复创建。
 
 列表、详情、创建、更新、启动、停止和删除使用 API key；Live 使用配置所有者的登录会话。结束后调用 Stop。计费在首次接受停止请求时结束，运行名额在 `stopped` 后释放，`stopping` 需要有限轮询。
 

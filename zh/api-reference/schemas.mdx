@@ -525,7 +525,7 @@ description: "AdsCrawl 所有端点共享的可复用 Schema 参考定义，涵�
 </Warning>
 
 <ResponseField name="runtimeKind" type='"neko" | "worker_cdp"'>
-  支撑此浏览器会话的运行时类型。`"neko"` 支持 Live 人工操作和可选的外部 CDP 自动化。Start 返回的顶层 `cdp` 对象包含当前 CDP 连接信息；不要仅凭 runtimeKind 判断是否支持 CDP。
+  支撑此浏览器会话的运行时类型。`"neko"` 支持 Live 人工操作和可选的外部 CDP 自动化。Start 的 `runtime.cdpBaseUrl` 包含当前 CDP WebSocket 地址；不要仅凭 runtimeKind 判断是否支持 CDP。
 </ResponseField>
 
 <ResponseField name="status" type='"starting" | "running" | "stopping" | "stopped"' required>
@@ -554,7 +554,7 @@ description: "AdsCrawl 所有端点共享的可复用 Schema 参考定义，涵�
 </ResponseField>
 
 <ResponseField name="cdpBaseUrl" type="string">
-  旧运行时可能返回此字段。当前持久化云浏览器使用 Start 顶层 `cdp.wsEndpoint` 直接连接 WebSocket，或调用 CDP endpoint 接口获取。`cdp.cdpBaseUrl` 用于 HTTP discovery。
+  Start 默认尝试返回此 CDP WebSocket 地址，可直接用于 Playwright 或 Puppeteer。`includeCdp: false` 或获取失败时为 null。单独的 CDP endpoint 接口返回 `webSocketDebuggerUrl`。不要自行拼接或改写这些带令牌的地址。
 </ResponseField>
 
 <Note>
