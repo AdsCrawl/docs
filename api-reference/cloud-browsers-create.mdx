@@ -1,15 +1,22 @@
 ---
 title: "Create Browser Profile"
 sidebarTitle: "Create Profile"
-description: "Save a new cloud browser profile with optional viewport, locale, proxy, cookies, and fingerprint settings. No browser session starts and no running quota is consumed."
+description: "Send one JSON object, up to 1 MiB. Use `{}` for default settings. Creation uses one saved-profile slot. Start the profile separately when you need a running session."
 api: "POST /cloud-browsers"
 playground: "interactive"
+authMethod: "key"
+keywords:
+  - "cloud browsers"
+  - "profiles"
+  - "API"
 ---
 
 Save a browser configuration (viewport, locale, timezone, proxy, cookies, and fingerprint) and return a persistent profile `id`. No browser starts and no running quota is consumed. Use the returned `id` to start the browser later with `POST /cloud-browsers/{id}/start`, or to query, update, or delete the profile. The former `POST /cloud-browsers/launch` returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`; create and start separately.
 
+Send one JSON object, up to 1 MiB. Use `{}` for default settings. Creation uses one saved-profile slot. Start the profile separately when you need a running session.
+
 <ParamField body="remark" type="string">
-  Optional human-readable label for this profile. Maximum 255 Unicode characters after trimming. Useful for identifying profiles in list responses and the dashboard.
+  Label, up to 255 Unicode characters after trimming.
 </ParamField>
 
 <ParamField body="browserSettings" type="object">
@@ -39,29 +46,6 @@ Save a browser configuration (viewport, locale, timezone, proxy, cookies, and fi
     </ParamField>
   </Expandable>
 </ParamField>
-
-## Response
-
-<ResponseField name="ok" type="boolean">
-  Always `true` on success.
-</ResponseField>
-
-<ResponseField name="id" type="string (UUID)">
-  Persistent identifier for the new profile. Store this value; you need it for every subsequent start, stop, query, and delete call.
-</ResponseField>
-
-<Note>
-  The Free plan allows one saved profile. Check `limit` from `GET /cloud-browsers` to see your current allowance before creating additional profiles.
-</Note>
-
-### Error status codes
-
-| Code | Meaning |
-| --- | --- |
-| 400 | Empty body, `null`, arrays, scalars, invalid field types, oversized `remark`, invalid cookies, `INVALID_PROXY`, `INVALID_COUNTRY_CODE`, or `COUNTRY_PROXY_CONFLICT` (both `proxy` and `countryCode` supplied together). |
-| 401 | Authentication is missing, invalid, or expired. |
-| 409 | Your saved-profile allowance is full. Delete an existing profile or upgrade your plan before creating a new one. This error is distinct from the running quota error (`CLOUD_BROWSER_CONCURRENCY_LIMIT`). |
-| 500 | An internal service failure. |
 
 <RequestExample>
 
@@ -170,15 +154,46 @@ console.log("Stopped; the saved profile remains", id);
 
 </RequestExample>
 
-<ResponseExample>
+<ParamField body="browserSettings" type="object">
+  Saved browser configuration. On update, send all editable settings you want to retain.
+</ParamField>
 
-```json 201 Created
-{
-  "ok": true,
-  "id": "<browser-id>"
-}
+<ParamField body="accounts" type="array">
+  Up to eight website logins. New entries contain domainName (website URL), username, and password.
+</ParamField>
+
+| Body field | Type | Meaning |
+| --- | --- | --- |
+| `remark` | string, optional | Label, up to 255 Unicode characters after trimming. |
+| `browserSettings` | object, optional | Saved browser configuration. Common fields are listed below. |
+| `accounts` | array, optional | Up to eight saved website logins. A new entry takes a website URL in `domainName`, a `username`, and a `password`. |
+
+| Common setting | Example or format |
+| --- | --- |
+| `viewport` | Object with numeric `width` and `height`, such as `{"width":1440,"height":900}`. |
+| `locale` | Browser locale, for example `en-US`. |
+| `timezoneId` | IANA time zone, for example `Asia/Shanghai`. |
+| `countryCode` | Managed proxy region, for example `US` or `GLOBAL`. Choose either this field or `proxy`. |
+| `proxy` | Custom proxy object with a `server` URL. Pass credentials in separate `username` and `password` fields. |
+| `cookies` | Array of cookie objects with `name`, `value`, and `domain`. The default path is `/`. |
+| `fingerprint` | Object containing browser fingerprint settings. |
+
+```bash
+curl 'https://api.adscrawl.net/cloud-browsers' \
+  -H "x-api-key: $ADSCRAWL_API_KEY" -H 'Content-Type: application/json' \
+  --data '{"remark":"daily reports","browserSettings":{"viewport":{"width":1440,"height":900}}}'
 ```
 
-</ResponseExample>
+HTTP 201:
+
+```json
+{"ok":true,"id":"7a631d48-afd7-47de-9fcb-8b57e62ccf75"}
+```
+
+Invalid input returns HTTP 400. HTTP 409 with `Cloud Browser limit reached` means the account has reached its saved-profile allowance. Check `limit` in the List response.
+
+## Authentication
+
+All requests use `https://api.adscrawl.net` and require an active account API key in `x-api-key`. A dashboard cookie or session JWT alone returns HTTP 401. Set `ADSCRAWL_API_KEY` before running the examples. For one profile, set `BROWSER_ID` to its saved UUID.
 
 When neither proxy nor countryCode is supplied, the profile uses GLOBAL. Direct connections without a proxy are unsupported. Random fingerprint values are fixed and saved on creation, with any remaining random values fixed on the next start; later starts reuse them. Up to 10,000 saved cookies are restored on every start. Any plan can manage profiles; starting, external CDP and file transfer require an active paid plan.

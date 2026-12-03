@@ -121,6 +121,8 @@
                   "api-reference/cloud-browsers-create",
                   "api-reference/cloud-browsers-start",
                   "api-reference/cloud-browsers-stop",
+                  "api-reference/cloud-browsers-update",
+                  "api-reference/cloud-browsers-delete",
                   "api-reference/cloud-browsers-cdp-endpoint"
                 ]
               },
@@ -233,6 +235,8 @@
                   "zh/api-reference/cloud-browsers-create",
                   "zh/api-reference/cloud-browsers-start",
                   "zh/api-reference/cloud-browsers-stop",
+                  "zh/api-reference/cloud-browsers-update",
+                  "zh/api-reference/cloud-browsers-delete",
                   "zh/api-reference/cloud-browsers-cdp-endpoint"
                 ]
               },

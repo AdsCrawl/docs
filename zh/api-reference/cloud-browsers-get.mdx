@@ -1,119 +1,40 @@
 ---
 title: "获取云浏览器配置"
 sidebarTitle: "获取浏览器"
-description: "通过持久性 UUID 标识符获取单个已保存云浏览器配置文件的完整状态，返回的配置详情包括当前运行时状态、交互式查看器连接地址、代理出口 IP 和区域信息、浏览器指纹设置等内容，可用于在启动和关闭期间轮询，也可用于随时检查特定配置文件的实时运行情况和可用的交互式连接入口。"
 api: "GET /cloud-browsers/{id}"
 playground: "interactive"
+description: "通过配置 ID 查询概要与当前运行状态，用于启动超时后的检查和停止期间的轮询。"
+authMethod: "key"
+keywords:
+  - "cloud browsers"
+  - "profiles"
+  - "API"
 ---
 
-通过持久性 `id` 获取单个已保存云浏览器配置文件的完整状态。使用此端点检查特定配置文件的当前 `runtime.status`，在运行时获取其 `connectUrl`，或在启动和关闭期间轮询。响应形状与列表端点返回的 `data` 数组中的配置文件对象相同，但直接返回，没有外层包装。此端点接受 `x-api-key`、`Authorization: Bearer` 会话 JWT 或 Dashboard 会话 Cookie 进行认证。
+读取当前账号拥有的单个云浏览器配置。响应直接返回配置对象，没有 data 包装；字段与列表中的单个概要一致。启动超时或停止仍在进行时，用此接口确认状态。
 
-<ParamField path="id" type="string (UUID)" required>
-  由 `POST /cloud-browsers`（创建）、`POST /cloud-browsers/launch`，或 `GET /cloud-browsers`（列表）返回的持久性配置文件标识符。这与运行时 `sessionId` 不同。
+<ParamField path="id" type="string" required>
+  创建或列表返回的配置 UUID。
 </ParamField>
 
-## 响应
+HTTP 404 表示当前账号下找不到该配置。字段说明见[浏览器列表](/zh/api-reference/cloud-browsers-list)。
 
-<ResponseField name="id" type="string (UUID)">
-  持久性配置文件标识符。
-</ResponseField>
+## 请求与响应示例
 
-<ResponseField name="remark" type="string | null">
-  创建时保存的可选标签。如果未设置则为 `null`。
-</ResponseField>
-
-<ResponseField name="browserSettings" type="object">
-  已保存的配置（viewport、locale、timezoneId、代理显示信息、cookies、指纹）。代理凭据已从响应中移除。
-</ResponseField>
-
-<ResponseField name="proxyDisplayIp" type="string | null">
-  最后观察到的代理出口 IP 地址，如果未设置则为 `null`。
-</ResponseField>
-
-<ResponseField name="proxyDisplayRegion" type="string | null">
-  最后观察到的代理区域，如果未设置则为 `null`。
-</ResponseField>
-
-<ResponseField name="lastOpenedAt" type="string (RFC3339) | null">
-  最近一次成功启动的时间戳，如果配置文件从未运行过则为 `null`。
-</ResponseField>
-
-<ResponseField name="updatedAt" type="string (RFC3339)">
-  最近一次配置文件更新的时间戳。
-</ResponseField>
-
-<ResponseField name="runtime" type="object">
-  此配置文件的当前运行时状态。参见上面列表响应中描述的运行时字段。
-</ResponseField>
-
-| Code | Meaning |
-| --- | --- |
-| `200` | 成功 |
-| `401` | 未认证 |
-| `403` | 会话数已达上限 |
-| `404` | 未找到 |
-| `500` | 内部错误 |
-| `503` | 运行时不可用 |
-
-<RequestExample>
-
-```bash cURL
-curl --fail-with-body --silent --show-error --max-time 65 \
-  -X GET 'https://api.adscrawl.net/cloud-browsers/<browser-id>' \
-  -H 'x-api-key: <api-key>'
+```bash
+curl "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID" -H "x-api-key: $ADSCRAWL_API_KEY"
 ```
 
-</RequestExample>
-
-<ResponseExample>
-
-```json 200 已停止
+```json
 {
-  "id": "<browser-id>",
-  "source": "manual",
-  "deleteOnStop": false,
-  "remark": "work profile",
-  "browserSettings": {
-    "viewport": {
-      "width": 1440,
-      "height": 900
-    }
-  },
-  "proxyDisplayIp": null,
-  "proxyDisplayRegion": null,
-  "lastOpenedAt": null,
-  "updatedAt": "2026-09-07T08:00:00.000Z",
-  "runtime": {
-    "runtimeKind": "neko",
-    "status": "stopped"
-  }
+  "id": "7a631d48-afd7-47de-9fcb-8b57e62ccf75",
+  "remark": "daily reports",
+  "lastOpenedAt": "2026-11-18T09:00:00.000Z",
+  "updatedAt": "2026-11-18T09:00:00.000Z",
+  "runtime": { "status": "stopped" }
 }
 ```
 
-```json 200 运行中
-{
-  "id": "<browser-id>",
-  "source": "manual",
-  "deleteOnStop": false,
-  "remark": "work profile",
-  "browserSettings": {
-    "viewport": {
-      "width": 1440,
-      "height": 900
-    }
-  },
-  "proxyDisplayIp": "203.0.113.42",
-  "proxyDisplayRegion": "US",
-  "lastOpenedAt": "2026-09-07T08:30:00.000Z",
-  "updatedAt": "2026-09-07T08:00:00.000Z",
-  "runtime": {
-    "runtimeKind": "neko",
-    "status": "running",
-    "sessionId": "<session-id>",
-    "expiresAt": "2026-09-07T09:30:00.000Z",
-    "connectUrl": "https://api.adscrawl.net/cloud-browser-runtime/<session-id>/?usr=adscrawl&pwd=adscrawl"
-  }
-}
-```
+## 认证
 
-</ResponseExample>
+所有请求使用 `https://api.adscrawl.net`，并在 `x-api-key` 请求头中提供有效的账号 API Key。仅提供控制台 Cookie 或会话 JWT 会返回 HTTP 401。运行示例前设置 `ADSCRAWL_API_KEY`；操作单个配置时，将 `BROWSER_ID` 设为创建或列表接口返回的 UUID。

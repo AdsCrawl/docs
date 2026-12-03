@@ -1,15 +1,22 @@
 ---
 title: "创建浏览器配置"
 sidebarTitle: "创建配置文件"
-description: "保存新的云浏览器配置，可选设置视口、地区语言、代理、Cookie 和指纹参数。无需启动浏览器会话，也不消耗运行配额。"
+description: "保存浏览器设置和网站登录信息并返回配置 ID；创建不启动浏览器，之后可复用同一配置。"
 api: "POST /cloud-browsers"
 playground: "interactive"
+authMethod: "key"
+keywords:
+  - "cloud browsers"
+  - "profiles"
+  - "API"
 ---
 
 创建配置会保存你的浏览器设置，包括视口、地区语言、时区、代理、Cookie 和指纹，并返回一个持久的配置 `id`。此时不会启动浏览器，也不会消耗运行配额。使用返回的 `id` 稍后通过 `POST /cloud-browsers/{id}/start` 启动浏览器，或用于查询、更新、删除该配置。原 `POST /cloud-browsers/launch` 已移除，返回 `410 CLOUD_BROWSER_LAUNCH_REMOVED`；请分别创建和启动。
 
+发送一个 JSON 对象，最大 1 MiB；默认配置使用 `{}`。创建占用一个保存名额，不启动会话。需要运行时，再单独调用启动接口。
+
 <ParamField body="remark" type="string">
-  可选的可读标签，用于标识此配置。最多 255 个 Unicode 字符（去除首尾空格后）。在列表响应和控制台中有助于识别配置。
+  备注，去除首尾空白后最多 255 个 Unicode 字符。
 </ParamField>
 
 <ParamField body="browserSettings" type="object">
@@ -45,29 +52,6 @@ playground: "interactive"
     </ParamField>
   </Expandable>
 </ParamField>
-
-## 响应
-
-<ResponseField name="ok" type="boolean">
-  成功时始终为 `true`。
-</ResponseField>
-
-<ResponseField name="id" type="string (UUID)">
-  新配置的持久标识符。请保存此值，后续所有启动、停止、查询和删除调用都需要它。
-</ResponseField>
-
-<Note>
-  Free 套餐允许保存一个配置。创建额外配置前，请先通过 `GET /cloud-browsers` 查看 `limit` 了解当前配额。
-</Note>
-
-### 错误状态码
-
-| 状态码 | 含义 |
-| --- | --- |
-| 400 | 请求体为空、`null`、数组、标量、字段类型无效、`remark` 过长、Cookie 无效、`INVALID_PROXY`、`INVALID_COUNTRY_CODE`，或同时提供了 `proxy` 和 `countryCode`（`COUNTRY_PROXY_CONFLICT`）。 |
-| 401 | 认证缺失、无效或已过期。 |
-| 409 | 你的已保存配置配额已满。删除现有配置或升级套餐后再创建新配置。此错误与运行配额错误（`CLOUD_BROWSER_CONCURRENCY_LIMIT`）不同。 |
-| 500 | 内部服务故障。 |
 
 <RequestExample>
 
@@ -176,15 +160,40 @@ console.log("Stopped; the saved profile remains", id);
 
 </RequestExample>
 
-<ResponseExample>
+<ParamField body="browserSettings" type="object">
+  保存的浏览器配置；启动时复用这些设置。
+</ParamField>
 
-```json 201 Created
-{
-  "ok": true,
-  "id": "<browser-id>"
-}
+<ParamField body="accounts" type="array">
+  最多 8 个网站登录。新增条目使用网站 URL 作为 domainName，并提供 username 和 password。
+</ParamField>
+
+| 常用 browserSettings 字段 | 格式或示例 |
+| --- | --- |
+| `viewport` | 数值 width、height，例如 `{"width":1440,"height":900}`。 |
+| `locale` | 浏览器语言，例如 en-US。 |
+| `timezoneId` | IANA 时区，例如 Asia/Shanghai。 |
+| `countryCode` | 托管代理地区，例如 US 或 GLOBAL；与 proxy 二选一。 |
+| `proxy` | 包含 server URL 的对象；凭据放在独立的 username、password 字段。 |
+| `cookies` | Cookie 数组，每个包含 name、value、domain；path 默认 /。 |
+| `fingerprint` | 浏览器指纹设置对象。 |
+
+成功返回 HTTP 201 和配置 id。非法输入返回 400。HTTP 409 且 error 为 `Cloud Browser limit reached` 表示保存名额已满；通过列表的 limit 检查额度。
+
+## 请求与响应示例
+
+```bash
+curl 'https://api.adscrawl.net/cloud-browsers' \
+  -H "x-api-key: $ADSCRAWL_API_KEY" -H 'Content-Type: application/json' \
+  --data '{"remark":"daily reports","browserSettings":{"viewport":{"width":1440,"height":900}}}'
 ```
 
-</ResponseExample>
+```json
+{"ok":true,"id":"7a631d48-afd7-47de-9fcb-8b57e62ccf75"}
+```
+
+## 认证
+
+所有请求使用 `https://api.adscrawl.net`，并在 `x-api-key` 请求头中提供有效的账号 API Key。仅提供控制台 Cookie 或会话 JWT 会返回 HTTP 401。运行示例前设置 `ADSCRAWL_API_KEY`；操作单个配置时，将 `BROWSER_ID` 设为创建或列表接口返回的 UUID。
 
 不指定 proxy 或 countryCode 时使用 GLOBAL，不支持无代理直连。random 指纹在创建时固化并保存，剩余随机值在下次启动固化，后续启动复用同一指纹。Cookie 最多 10,000 条，每次启动恢复。任意套餐可管理保存配置，启动、外部 CDP 和文件传输需要有效付费套餐。

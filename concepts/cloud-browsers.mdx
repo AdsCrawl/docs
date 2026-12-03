@@ -4,7 +4,7 @@ sidebarTitle: "Cloud Browsers"
 description: "Save browser profiles with cookies, fingerprints, and proxy settings that persist across sessions — launch, stop, and reuse them as many times as you need."
 ---
 
-Cloud browsers are saved browser profiles that retain their configuration — viewport, locale, fingerprint settings, cookies, and proxy preferences — between sessions. Unlike temporary Remote CDP sessions, a cloud browser profile persists after you stop the running instance. You can launch it again later, and it picks up exactly where it left off. This makes cloud browsers the right choice for workflows that require a consistent browser identity across multiple visits: account management, multi-session scraping, or any task where a persistent, recognizable browser persona matters.
+Cloud browsers are saved browser profiles that retain their configuration — viewport, locale, fingerprint settings, cookies, and proxy preferences — between sessions. Unlike temporary Remote CDP sessions, a cloud browser profile persists after you stop the running instance. You can start it again later with its saved settings. Target websites still control login expiration and session revocation. This makes cloud browsers the right choice for workflows that require a consistent browser identity across multiple visits: account management, multi-session scraping, or any task where a persistent, recognizable browser persona matters.
 
 ## Lifecycle states
 
@@ -15,7 +15,7 @@ starting → running → stopping → stopped
 ```
 
 - **`starting`** and **`stopping`** still reserve your running allowance — they are not free slots.
-- **`running`** is the only state where `connectUrl` is present in the API response.
+- **`running`** may include `connectUrl` when a viewer URL is available.
 - **`stopped`** releases running allowance while the saved profile remains.
 
 Poll `GET /cloud-browsers/:id` to read the actual current state. Display `runtime.status` exactly as the API returns it; never infer or cache state locally.
@@ -78,21 +78,14 @@ Use this approach when you want to save a profile for later or when you need fin
       <div itemProp="step" itemScope itemType="https://schema.org/HowToStep">
         <span itemProp="name" hidden>Start the browser</span>
 
-        <p itemProp="text">`POST /cloud-browsers/:id/start` launches the saved profile. Pass your proxy on **every** start request — saved proxy settings do not replace the required top-level `proxy` field for API key callers.</p>
+        <p itemProp="text">`POST /cloud-browsers/:id/start` launches the saved profile. Send `{}` to reuse the saved configuration. Save proxy, cookies and fingerprint settings on Create or Update.</p>
       </div>
 
       ```bash
-      curl --fail-with-body -sS -X POST \
-        "https://api.adscrawl.net/cloud-browsers/BROWSER_ID/start" \
-        -H "X-API-Key: YOUR_API_KEY" \
-        -H "Content-Type: application/json" \
-        -d '{
-          "proxy": {
-            "server": "http://proxy.example.com:8080",
-            "username": "proxy-user",
-            "password": "proxy-password"
-          }
-        }'
+      curl --fail-with-body -sS \
+        "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
+        -H "x-api-key: $ADSCRAWL_API_KEY" \
+        -H "Content-Type: application/json" --data '{}'
       ```
 
       The endpoint waits for startup confirmation and returns `200` only once the browser reaches `running`.
@@ -123,39 +116,13 @@ curl --fail-with-body -sS --max-time 200 \
   Each call to `POST /cloud-browsers/launch` creates a **new profile** — there is no idempotency key. If the request fails or the response is lost, inspect `GET /cloud-browsers` before retrying. Never automatically repeat a failed launch call without checking whether a profile was created.
 </Warning>
 
-## Proxy requirements
+## Saved settings and authentication
 
-Proxy rules differ depending on how you authenticate:
+The list, detail, create, start, stop, update and delete profile APIs require an active account API key in `x-api-key`. A session JWT or dashboard cookie alone returns HTTP 401. The interactive viewer still requires the profile owner's login session.
 
-<Tabs>
-  <Tab title="API key (X-API-Key)">
-    Every start request — including `/launch` and `/start` — **must** include a valid top-level `proxy` object. Saved `browserSettings.proxy`, a previous run's proxy, and `countryCode` cannot substitute for it.
+Save `browserSettings.countryCode` (for example `US` or `GLOBAL`) or `browserSettings.proxy` when creating or updating the profile. Supply custom proxy credentials in separate `username` and `password` fields. Start with `{}` to reuse these saved settings.
 
-    ```json
-    {
-      "proxy": {
-        "server": "http://proxy.example.com:8080",
-        "username": "proxy-user",
-        "password": "proxy-password"
-      }
-    }
-    ```
-  </Tab>
-  <Tab title="Session / JWT Bearer">
-    Dashboard and JWT Bearer callers may use either a custom `proxy` object **or** `countryCode` (a two-letter region code or `"GLOBAL"`). A session-authenticated start also requires `apiKeyId` for an active API key owned by the same user.
-
-    ```json
-    {
-      "apiKeyId": "YOUR_API_KEY_ID",
-      "countryCode": "GLOBAL"
-    }
-    ```
-  </Tab>
-</Tabs>
-
-<Warning>
-  A proxy failure must **never** fall back to a direct connection. If your proxy is unreachable, fix it or wait for service recovery — do not remove the proxy field to work around the error.
-</Warning>
+[Update](/api-reference/cloud-browsers-update) replaces a supplied `browserSettings` object, so include every editable setting you want to retain. An `accounts` array replaces the saved login list; `[]` clears it. [Delete](/api-reference/cloud-browsers-delete) permanently removes a stopped profile and its saved data.
 
 ## Credit billing
 

@@ -1,0 +1,36 @@
+---
+title: "更新浏览器配置"
+sidebarTitle: "更新浏览器配置"
+api: "PATCH /cloud-browsers/{id}"
+playground: "interactive"
+description: "修改备注、替换浏览器设置或网站登录列表；提交 browserSettings 时包含需要保留的全部可编辑设置。"
+authMethod: "key"
+keywords: ["cloud browsers", "profiles", "API"]
+---
+
+至少提供 remark、browserSettings、accounts 之一，类型与创建接口一致。重命名时只需提供 remark。browserSettings 会整体替换，请提交需要保留的全部可编辑设置；accounts 会替换整个登录列表，[] 可清空。
+
+<ParamField path="id" type="string" required>要更新的配置 UUID。</ParamField>
+<ParamField body="remark" type="string">备注，去除首尾空白后最多 255 个 Unicode 字符。</ParamField>
+<ParamField body="browserSettings" type="object">完整的可编辑浏览器设置；替换已有设置对象。字段见创建接口。</ParamField>
+<ParamField body="accounts" type="array">替换网站登录列表，最多 8 个；[] 清空。新增条目包含 domainName（网站 URL）、username、password。</ParamField>
+
+成功返回 HTTP 200 和 `{"ok":true}`。空对象或非法字段返回 400；未知配置返回 404。设置格式见[创建配置](/zh/api-reference/cloud-browsers-create)。
+
+## 请求与响应示例
+
+```bash
+curl -X PATCH "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID" \
+  -H "x-api-key: $ADSCRAWL_API_KEY" -H 'Content-Type: application/json' \
+  --data '{"remark":"weekly reports"}'
+```
+
+```json
+{"ok":true}
+```
+
+## 认证
+
+所有请求使用 `https://api.adscrawl.net`，并在 `x-api-key` 请求头中提供有效的账号 API Key。仅提供控制台 Cookie 或会话 JWT 会返回 HTTP 401。运行示例前设置 `ADSCRAWL_API_KEY`；操作单个配置时，将 `BROWSER_ID` 设为创建或列表接口返回的 UUID。
+
+更新在下一次启动生效，不改变当前运行会话。browserSettings 内省略 cookies 会保留已保存 Cookie，传入空数组 cookies: [] 才会清除。

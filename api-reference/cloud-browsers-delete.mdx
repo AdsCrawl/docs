@@ -1,0 +1,30 @@
+---
+title: "Delete Browser Profile"
+sidebarTitle: "Delete Profile"
+api: "DELETE /cloud-browsers/{id}"
+playground: "interactive"
+description: "Permanently delete a stopped profile and its saved profile data. Use Stop to retain the profile for another run. Delete requires no request body."
+authMethod: "key"
+keywords: ["cloud browsers", "profiles", "API"]
+---
+
+Permanently delete a stopped profile and its saved profile data. Use Stop to retain the profile for another run. Delete requires no request body.
+
+<ParamField path="id" type="string" required>Saved profile UUID returned by Create or List.</ParamField>
+
+
+```bash
+curl -X DELETE "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID" -H "x-api-key: $ADSCRAWL_API_KEY"
+```
+
+HTTP 200:
+
+```json
+{"ok":true}
+```
+
+HTTP 404 means the profile could not be found for this account. HTTP 409 means the browser is active or the service cannot confirm its stop. For an active browser, stop it and wait for `stopped` before retrying. For `CLOUD_BROWSER_SESSION_RECOVERY_REQUIRED`, contact support with the browser ID and trace ID.
+
+## Authentication
+
+All requests use `https://api.adscrawl.net` and require an active account API key in `x-api-key`. A dashboard cookie or session JWT alone returns HTTP 401. Set `ADSCRAWL_API_KEY` before running the examples. For one profile, set `BROWSER_ID` to its saved UUID.

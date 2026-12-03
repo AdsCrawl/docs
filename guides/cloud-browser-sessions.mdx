@@ -31,72 +31,83 @@ CDP_URL=$(printf '%s' "$started" | jq -r '.runtime.cdpBaseUrl // empty')
 
 The start response omits `expiresAt`; query the profile for runtime and idle deadlines. Profile operations require an account API key; external CDP requires an active paid plan.
 
-## Open the interactive browser viewer
-
-Once `runtime.status` is `"running"`, open the `connectUrl` in any browser where you're signed in to your AdsCrawl account. The viewer lets you control the remote browser interactively in real time.
-
-<Warning>
-  **Closing the viewer tab does not stop the cloud browser.** The session continues running and billing continues at one credit per started minute. Always call `POST /cloud-browsers/:id/stop` explicitly when you're done.
-</Warning>
-
-## Stop a cloud browser
-
-Send a `POST` to stop the running session:
-
-```bash
-curl --fail-with-body -sS --max-time 65 \
-  -X POST 'https://api.adscrawl.net/cloud-browsers/<browser-id>/stop' \
-  -H 'x-api-key: YOUR_API_KEY'
-```
-
-The response status tells you whether stop is confirmed:
-
-| HTTP status | `runtime.status` | Meaning |
-|---|---|---|
-| `200` | `stopped` | Session is fully stopped; running slot released |
-| `202` | `stopping` | Shutdown in progress; quota still reserved |
-| `409` | — | Startup still in progress; wait and retry |
-
-When you receive `202`, poll the profile detail endpoint until `stopped` is confirmed:
-
-```bash
-# Poll until stopped (example — add a bound in production)
-until [ "$(curl -sS 'https://api.adscrawl.net/cloud-browsers/<browser-id>' \
-  -H 'x-api-key: YOUR_API_KEY' | jq -r '.runtime.status')" = "stopped" ]; do
-  echo "Still stopping..."
-  sleep 2
-done
-echo "Stopped."
-```
-
-## Check concurrency limits
-
-Retrieve your current quota usage alongside the profile list:
-
-```bash
-curl -sS 'https://api.adscrawl.net/cloud-browsers?page=1&pageSize=10' \
-  -H 'x-api-key: YOUR_API_KEY' | jq '{limit, runningLimit, runningCount}'
-```
-
-| Field | Meaning |
-|---|---|
-| `limit` | Maximum number of saved profiles on your plan |
-| `runningLimit` | Maximum simultaneous running sessions for your account |
-| `runningCount` | Sessions currently in `starting`, `running`, or `stopping` state |
-
 <Note>
   If you exceed `runningLimit`, the start request returns `409 CLOUD_BROWSER_CONCURRENCY_LIMIT`. Stop an active session to free a slot before retrying. This is distinct from `409 Cloud Browser limit reached`, which means your saved-profile allowance is full.
 </Note>
 
-## Profile retention and reuse
+All requests use `https://api.adscrawl.net` and require an active account API key in `x-api-key`. A dashboard cookie or session JWT alone returns HTTP 401. Set `ADSCRAWL_API_KEY` before running the examples. For one profile, set `BROWSER_ID` to its saved UUID.
+
+Save browser settings once and reuse the profile ID across sessions. Create does not start a browser; Stop keeps its saved data.
+
+- [List Cloud Browser Profiles](/api-reference/cloud-browsers-list)
+- [Get Cloud Browser Profile](/api-reference/cloud-browsers-get)
+- [Create Browser Profile](/api-reference/cloud-browsers-create)
+- [Start Cloud Browser](/api-reference/cloud-browsers-start)
+- [Stop Cloud Browser](/api-reference/cloud-browsers-stop)
+- [Update Browser Profile](/api-reference/cloud-browsers-update)
+- [Delete Browser Profile](/api-reference/cloud-browsers-delete)
+
+## Create, start, and confirm stop
+
+Run with bash, curl and jq. The example creates a profile using the US managed region. You can instead save your own proxy in browserSettings. Open runtime.connectUrl while signed in as the owner. Run the stop step when finished.
+
+```bash
+# Requires bash, curl and jq. Set ADSCRAWL_API_KEY first.
+set -euo pipefail
+: "${ADSCRAWL_API_KEY:?Set ADSCRAWL_API_KEY first}"
+
+# 1. Save a profile. Choose a managed region or save your own proxy.
+created=$(curl --fail-with-body -sS --max-time 30 \
+  "https://api.adscrawl.net/cloud-browsers" \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H "content-type: application/json" \
+  --data '{"remark":"daily reports","browserSettings":{"countryCode":"US","viewport":{"width":1440,"height":900}}}')
+BROWSER_ID=$(printf '%s' "$created" | jq -er '.id')
+printf 'Saved profile: %s\n' "$BROWSER_ID"
+
+# 2. Start with the saved settings. Keep the ID if this request times out.
+if ! curl --fail-with-body -sS --max-time 200 \
+  "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H "content-type: application/json" --data '{"includeCdp":false}'; then
+  printf 'Start unconfirmed. Query profile %s before retrying.\n' "$BROWSER_ID" >&2
+  exit 1
+fi
+
+# Open runtime.connectUrl while signed in as the profile owner.
+# Run the cleanup below when finished; closing the viewer does not stop billing.
+curl --fail-with-body -sS --max-time 30 -X POST \
+  "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/stop" \
+  -H "x-api-key: $ADSCRAWL_API_KEY"
+
+# HTTP 202 means stopping. Confirm stopped before restarting or deleting.
+stopped=false
+for ((attempt=0; attempt<60; attempt++)); do
+  detail=$(curl --fail-with-body -sS --max-time 30 \
+    "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID" \
+    -H "x-api-key: $ADSCRAWL_API_KEY") || exit 1
+  status=$(printf '%s' "$detail" | jq -er '.runtime.status') || exit 1
+  if [ "$status" = "stopped" ]; then
+    stopped=true
+    break
+  fi
+  sleep 2
+done
+if [ "$stopped" != true ]; then
+  printf '%s\n' 'Shutdown is not confirmed. Query the same profile before restarting or deleting.' >&2
+  exit 1
+fi
+
+# The stopped profile remains saved for your next task.
+```
+
+A timeout does not confirm that a browser has stopped. Check the same profile before retrying. A stopping session still occupies a running slot. Update replaces the supplied browserSettings object or accounts list; Delete permanently removes a stopped profile.
+
+## CDP and files
 
 <Tip>
   Your saved profile and settings are retained after stop. You can restart the same profile as many times as you like, or query it while stopped, without losing your accumulated session state.
 </Tip>
-
-Profiles are only removed when you call `DELETE /cloud-browsers/:id` explicitly. A stopped profile still counts toward your saved-profile `limit` but does not consume any running slot.
-
-## Runtime status reference
 
 <Accordion title="Runtime status lifecycle">
   <ResponseField name="starting" type="status">

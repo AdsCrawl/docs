@@ -1,0 +1,36 @@
+---
+title: "Update Browser Profile"
+sidebarTitle: "Update Profile"
+api: "PATCH /cloud-browsers/{id}"
+playground: "interactive"
+description: "Supply at least one of `remark`, `browserSettings`, or `accounts`, using the Create request types. To rename a profile, send only `remark`. When changing `browserSettings`, send the full set of editable settings you want to retain. The operation replaces that settings object. Supplying `accounts` replaces the saved login list, and `[]` clears it."
+authMethod: "key"
+keywords: ["cloud browsers", "profiles", "API"]
+---
+
+Supply at least one of `remark`, `browserSettings`, or `accounts`, using the Create request types. To rename a profile, send only `remark`. When changing `browserSettings`, send the full set of editable settings you want to retain. The operation replaces that settings object. Supplying `accounts` replaces the saved login list, and `[]` clears it.
+
+<ParamField path="id" type="string" required>Saved profile UUID returned by Create or List.</ParamField>
+<ParamField body="remark" type="string">Label, up to 255 Unicode characters after trimming.</ParamField>
+<ParamField body="browserSettings" type="object">Saved browser configuration. On update, send all editable settings you want to retain.</ParamField>
+<ParamField body="accounts" type="array">Up to eight website logins. New entries contain domainName (website URL), username, and password.</ParamField>
+
+```bash
+curl -X PATCH "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID" \
+  -H "x-api-key: $ADSCRAWL_API_KEY" -H 'Content-Type: application/json' \
+  --data '{"remark":"weekly reports"}'
+```
+
+HTTP 200:
+
+```json
+{"ok":true}
+```
+
+An empty object or invalid field value returns HTTP 400. An unknown profile ID returns HTTP 404.
+
+## Authentication
+
+All requests use `https://api.adscrawl.net` and require an active account API key in `x-api-key`. A dashboard cookie or session JWT alone returns HTTP 401. Set `ADSCRAWL_API_KEY` before running the examples. For one profile, set `BROWSER_ID` to its saved UUID.
+
+Updates apply on the next start and do not change a running session. Inside browserSettings, omitting cookies preserves saved cookies; an empty cookies: [] array clears them.

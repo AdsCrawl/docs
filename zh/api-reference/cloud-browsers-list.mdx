@@ -1,191 +1,120 @@
 ---
 title: "列出云浏览器配置"
 sidebarTitle: "浏览器列表"
-description: "检索你账户下所有已保存的云浏览器配置文件，返回包含分页元数据的配置列表以及账户配额信息，包括你可保存的配置数上限、可同时运行的并发上限以及当前已占用的运行槽位数，方便你在启动新浏览器前检查剩余容量，也可以在一个请求中轮询所有配置文件的实时运行状态和交互式查看器连接地址。"
+description: "按备注、运行状态和地区筛选已保存配置，查看分页结果及账号保存数量、并发运行上限和占用情况。"
 api: "GET /cloud-browsers"
 playground: "interactive"
+authMethod: "key"
+keywords:
+  - "cloud browsers"
+  - "profiles"
+  - "API"
 ---
 
 检索你账户下所有已保存的云浏览器配置文件，并附带一些全账户配额字段，告诉你最多可保存多少配置文件（`limit`）、同时可运行多少个（`runningLimit`），以及当前已占用多少个运行槽位（`runningCount`）。此配置接口仅接受有效账号 API Key（`x-api-key`）；单独使用会话 JWT 或 Dashboard Cookie 会返回 401。
 
+列出当前账号保存的配置，按创建时间倒序、再按 ID 倒序返回。筛选条件共同生效，先筛选再分页。配额字段始终统计整个账号。
+
+## 请求参数
+
 <ParamField query="page" default="1" type="integer">
-  要获取的页码。默认为 `1`；无效或非正值会回退到 `1`。上限为 `10000`。
+  从 1 开始；缺失、非法或非正数时使用 1，先限制到 10,000，再限制到匹配结果的最后一页。
 </ParamField>
 
 <ParamField query="pageSize" default="10" type="integer">
   1–100，超过 100 时截断。缺省、无效或非正数时，有 id 则使用 id 数量，否则为 10。
 </ParamField>
 
-## 响应
+<ParamField query="remark" type="string">
+  按保存备注的字面子串匹配；去除首尾空白后最多 255 个字符。
+</ParamField>
 
-<ResponseField name="ok" type="boolean">
-  成功时始终为 `true`。
-</ResponseField>
+<ParamField query="status" type="string">
+  starting、running、stopping 或 stopped；省略或传 all 表示全部状态。同一请求最多出现一次。
+</ParamField>
 
-<ResponseField name="data" type="array">
-  所请求页面的已保存云浏览器配置文件对象列表。
+<ParamField query="region" type="string">
+  优先匹配配置国家，其次是观测到的代理出口国家。可用 US 等国家码、custom（有代理但国家未知）或 unknown（无国家和代理信息）。省略或传 all 表示全部地区。最多出现一次，最长 120 个字符，不允许控制字符。
+</ParamField>
 
-  <Expandable title="Profile 对象字段">
-    <ResponseField name="id" type="string (UUID)">
-      持久性配置文件标识符。在启动、停止、详情和删除的路径参数中使用该值。
-    </ResponseField>
+## 响应字段
 
-    <ResponseField name="source" type="string">
-      配置文件来源：通过 `POST /cloud-browsers` 创建的是 `manual`，通过 `POST /cloud-browsers/launch` 创建的是 `launch`。
-    </ResponseField>
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `ok` | boolean | 成功时为 true。 |
+| `data` | array | 当前页匹配的配置概要，按创建时间和 ID 倒序。 |
+| `pagination.page` | integer | 实际返回的页码。 |
+| `pagination.pageSize` | integer | 每页容量，最后一页实际条数可能更少。 |
+| `pagination.total` | integer | 满足全部筛选条件的总数。 |
+| `pagination.totalPages` | integer | 匹配结果页数；空结果为 data: []、第 1 页、共 1 页。 |
+| `limit` | integer | 账号最多可保存的配置数。 |
+| `runningLimit` | integer | 账号并发上限；0 禁止新启动。 |
+| `runningCount` | integer | 整个账号处于 starting、running、stopping 的已保存配置会话数，不受筛选或分页影响。 |
 
-    <ResponseField name="deleteOnStop" type="boolean">
-      当前 API 响应中始终为 `false`。配置文件在停止后会保留，除非显式删除。
-    </ResponseField>
+### 配置概要
 
-    <ResponseField name="remark" type="string | null">
-      创建时通过 PATCH 保存的可选标签。
-    </ResponseField>
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `id` | string (UUID) | 用于详情、启动、停止、更新和删除的持久配置 ID。 |
+| `remark` | string | 保存的备注；未设置时为空字符串。 |
+| `lastOpenedAt` | timestamp 或 null | 最近打开时间（UTC）；从未打开为 null。 |
+| `updatedAt` | timestamp | 最近更新时间（UTC）。 |
+| `runtime.status` | string | starting、running、stopping 或 stopped；没有活动会话时 runtime 仅含 status: stopped。 |
+| `runtime.sessionId` | string，可选 | 活动会话 ID。 |
+| `runtime.expiresAt` | timestamp，可选 | 适用运行期限时返回。 |
+| `runtime.idleExpiresAt` | timestamp，可选 | 适用空闲超时时返回。 |
+| `runtime.connectUrl` | string，可选 | 运行中且查看器地址可用时返回；以配置所有者身份登录浏览器后打开。 |
 
-    <ResponseField name="browserSettings" type="object">
-      已保存的配置（viewport、locale、timezoneId、代理显示信息、cookies、指纹）。代理凭据已从响应中移除。
-    </ResponseField>
+## 错误
 
-    <ResponseField name="proxyDisplayIp" type="string | null">
-      最后观察到的代理出口 IP 地址，如果未设置则为 `null`。
-    </ResponseField>
-
-    <ResponseField name="proxyDisplayRegion" type="string | null">
-      最后观察到的代理区域，如果未设置则为 `null`。
-    </ResponseField>
-
-    <ResponseField name="lastOpenedAt" type="string (RFC3339) | null">
-      最近一次成功启动的时间戳，如果配置文件从未运行过则为 `null`。
-    </ResponseField>
-
-    <ResponseField name="updatedAt" type="string (RFC3339)">
-      最近一次配置文件更新的时间戳。
-    </ResponseField>
-
-    <ResponseField name="runtime" type="object">
-      此配置文件的当前运行时状态。
-
-      <Expandable title="Runtime 字段">
-        <ResponseField name="runtimeKind" type="string">
-          `neko` 或 `worker_cdp`。
-        </ResponseField>
-
-        <ResponseField name="status" type="string">
-          `starting`、`running`、`stopping` 或 `stopped`。`starting` 和 `stopping` 都会占用一个运行槽位。
-        </ResponseField>
-
-        <ResponseField name="sessionId" type="string">
-          存在活跃会话时出现。
-        </ResponseField>
-
-        <ResponseField name="expiresAt" type="string (RFC3339)">
-          会话过期时间戳；存在活跃会话时出现。
-        </ResponseField>
-
-        <ResponseField name="connectUrl" type="string">
-          指向交互式浏览器查看器的直接 URL。仅在 `status` 为 `running` 时出现。用已登录为配置文件所有者的浏览器打开它。切勿向此 URL 追加 API 密钥或代理凭据。
-        </ResponseField>
-      </Expandable>
-    </ResponseField>
-  </Expandable>
-</ResponseField>
-
-<ResponseField name="pagination" type="object">
-  标准分页信封。
-
-  <Expandable title="Pagination 字段">
-    <ResponseField name="page" type="integer">
-      当前页码。
-    </ResponseField>
-
-    <ResponseField name="pageSize" type="integer">
-      此页返回的项目数量。
-    </ResponseField>
-
-    <ResponseField name="total" type="integer">
-      所有页面中的已保存配置文件总数。
-    </ResponseField>
-
-    <ResponseField name="totalPages" type="integer">
-      基于当前 `pageSize` 的总页数。
-    </ResponseField>
-  </Expandable>
-</ResponseField>
-
-<ResponseField name="limit" type="integer">
-  你套餐的保存配置文件上限：你同时最多可保存的配置文件数量。达到此上限后再创建新配置文件会返回 `409`。
-</ResponseField>
-
-<ResponseField name="runningLimit" type="integer">
-  你账户的并发运行上限。值为 `0` 时将阻止所有新启动。未设置或为负值时默认为 `1`。降低此值不会停止当前正在运行的会话。
-</ResponseField>
-
-<ResponseField name="runningCount" type="integer">
-  当前在你的所有配置文件、所有页面和所有 API 密钥中处于 `starting`、`running` 或 `stopping` 状态的会话总数。此计数不包括通过 `/cdp/sessions` 创建的临时远程 CDP 会话。
-</ResponseField>
-
-| Code | Meaning |
+| HTTP 状态 | 含义 |
 | --- | --- |
-| `200` | 成功 |
-| `401` | 未认证 |
-| `403` | 会话数已达上限 |
-| `500` | 内部错误 |
-| `503` | 运行时不可用 |
+| 400 | 筛选值非法，或 status、region 重复；查看 error。 |
+| 401 | 需要有效账号 API Key。 |
+| 500 | 无法加载配置或账号配额。 |
 
-<Note>
-  `runningCount` 包含 **所有三种活跃状态**（`starting`、`running` 和 `stopping`），因为这三种状态都会占用一个运行槽位。会话直到达到 `stopped` 状态才会释放其槽位。
-</Note>
+例如 status=idle 返回 400：
 
-<RequestExample>
-
-```bash cURL
-curl --fail-with-body --silent --show-error --max-time 65 \
-  -X GET 'https://api.adscrawl.net/cloud-browsers?page=1&pageSize=10' \
-  -H 'x-api-key: <api-key>'
+```json
+{"error":"status must be running, starting, stopping or stopped"}
 ```
 
-</RequestExample>
+## 请求与响应示例
 
-<ResponseExample>
+```bash
+curl --get 'https://api.adscrawl.net/cloud-browsers' \
+  --header "x-api-key: $ADSCRAWL_API_KEY" \
+  --data-urlencode 'status=stopped' \
+  --data-urlencode 'remark=daily' \
+  --data-urlencode 'pageSize=25'
+```
 
-```json 200 OK
+```json
 {
   "ok": true,
   "data": [
     {
-      "id": "<browser-id>",
-      "source": "manual",
-      "deleteOnStop": false,
-      "remark": "work profile",
-      "browserSettings": {
-        "viewport": {
-          "width": 1440,
-          "height": 900
-        }
-      },
-      "proxyDisplayIp": null,
-      "proxyDisplayRegion": null,
+      "id": "7a631d48-afd7-47de-9fcb-8b57e62ccf75",
+      "remark": "daily reports",
       "lastOpenedAt": null,
-      "updatedAt": "2026-09-07T08:00:00.000Z",
-      "runtime": {
-        "runtimeKind": "neko",
-        "status": "stopped"
-      }
+      "updatedAt": "2026-11-18T08:00:00.000Z",
+      "runtime": { "status": "stopped" }
     }
   ],
-  "pagination": {
-    "page": 1,
-    "pageSize": 10,
-    "total": 1,
-    "totalPages": 1
-  },
-  "limit": 10,
-  "runningLimit": 1,
-  "runningCount": 0
+  "pagination": { "page": 1, "pageSize": 25, "total": 1, "totalPages": 1 },
+  "limit": 20,
+  "runningLimit": 3,
+  "runningCount": 2
 }
 ```
 
-</ResponseExample>
+```json
+{ "error": "status must be running, starting, stopping or stopped" }
+```
+
+## 认证
+
+所有请求使用 `https://api.adscrawl.net`，并在 `x-api-key` 请求头中提供有效的账号 API Key。仅提供控制台 Cookie 或会话 JWT 会返回 HTTP 401。运行示例前设置 `ADSCRAWL_API_KEY`；操作单个配置时，将 `BROWSER_ID` 设为创建或列表接口返回的 UUID。
 
 <ParamField query="id" type="string[]">
   可重复提供 1–100 个配置 ID；未知或无权访问的 ID 被忽略。pageSize 缺省或无效时，有 id 则默认使用 id 数量，否则为 10。region 也支持 GLOBAL。

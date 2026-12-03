@@ -4,7 +4,7 @@ sidebarTitle: "Authentication"
 description: "Learn how to use API keys, session JWTs, and CDP data tokens to authenticate every AdsCrawl request securely from your backend server."
 ---
 
-Every request to the AdsCrawl API must carry a credential. For nearly all workflows, that credential is your API key — a long-lived secret you send in the `x-api-key` request header. Two narrower token types exist for specific scenarios: a session JWT for cloud browser lifecycle operations initiated from a dashboard session, and a data token embedded in CDP session URLs for WebSocket access. Understanding which credential goes where prevents authentication errors and keeps your key secure.
+AdsCrawl account APIs use the `x-api-key` header. Cloud browser profile APIs also require an active account API key, while the interactive viewer requires the profile owner's sign-in. Data tokens in CDP URLs authorize their associated session connections.
 
 ## Getting your API key
 
@@ -59,23 +59,18 @@ Pass your API key in the `x-api-key` header on every request. The header name is
   Never expose your API key in client-side JavaScript, browser extensions, mobile apps, public repositories, or request URLs. Your key authorizes charges against your account. If a key is compromised, rotate it immediately from the dashboard.
 </Warning>
 
-## Session JWT (cloud browser lifecycle)
+## Cloud browser profile APIs
 
-Cloud browser list, create, launch, start, and stop endpoints also accept a session JWT in the `Authorization: Bearer <SESSION_JWT>` header. This is a login session token — it represents a signed-in dashboard user, not an API key.
-
-Session authentication is narrower than API key authentication in one important way: **it requires `apiKeyId`** on start requests. You must supply the UUID of an active, unexpired API key that belongs to the same account. API key authentication selects the current key automatically.
+Cloud browser list, detail, create, start, stop, update and delete requests require an active account API key in `x-api-key`. A dashboard cookie or session JWT alone returns HTTP 401. Start with `{}` to reuse saved browser settings. The optional `apiKeyId` must match the authenticated key's ID.
 
 ```bash
-curl --fail-with-body -sS -X POST \
-  "https://api.adscrawl.net/cloud-browsers/<CLOUD_BROWSER_ID>/start" \
-  -H "Authorization: Bearer <SESSION_JWT>" \
-  -H "content-type: application/json" \
-  -d '{"apiKeyId": "<API_KEY_ID>", "countryCode": "GLOBAL"}'
+curl --fail-with-body -sS \
+  "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H "content-type: application/json" --data '{}'
 ```
 
-<Info>
-  Session cookies are also accepted in place of the Bearer token for dashboard-initiated requests. Use API key authentication for all server-side and automated workflows.
-</Info>
+Open the returned `runtime.connectUrl` in a browser signed in as the profile owner. Viewer sign-in is separate from API authentication.
 
 ## Data tokens (CDP WebSocket access)
 
