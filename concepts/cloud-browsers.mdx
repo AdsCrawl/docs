@@ -77,7 +77,7 @@ The list, detail, create, start, stop, update and delete profile APIs require an
 
 Save `browserSettings.countryCode` (for example `US` or `GLOBAL`) or `browserSettings.proxy` when creating or updating the profile. Supply custom proxy credentials in separate `username` and `password` fields. Start with `{}` to reuse these saved settings.
 
-[Update](/api-reference/cloud-browsers-update) replaces a supplied `browserSettings` object, so include every editable setting you want to retain. A cookies-only update is the partial-update exception. An `accounts` array replaces the saved login list; `[]` clears it. [Delete](/api-reference/cloud-browsers-delete) permanently removes a stopped profile and its saved data.
+[Update](/api-reference/cloud-browsers-update) replaces a supplied `browserSettings` object, so include every editable setting you want to retain. Inside `browserSettings`, omitting `cookies` preserves the saved cookies; `cookies: []` clears them. Include all other settings you want to retain. An `accounts` array replaces the saved login list; `[]` clears it. [Delete](/api-reference/cloud-browsers-delete) permanently removes a stopped profile and its saved data.
 
 ## Credit billing
 
