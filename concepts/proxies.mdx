@@ -44,7 +44,7 @@ Supported country codes include:
 </Tip>
 
 <Note>
-  `countryCode` is **not available** for API key callers starting cloud browsers. API key cloud browser starts require an explicit `proxy` object on every request. Session/JWT Bearer callers can use `countryCode` for cloud browser starts.
+  For Cloud Browsers, save either `browserSettings.countryCode` or `browserSettings.proxy` on Create or Update. Neither supplied means GLOBAL. Start with an API key and `{}` to reuse saved settings. Session/JWT authentication does not replace the API key for these profile-management endpoints.
 </Note>
 
 ### `proxy` — bring your own proxy

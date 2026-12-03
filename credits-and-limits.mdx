@@ -12,17 +12,17 @@ Credits are the billing unit for every operation on AdsCrawl. The table below sh
 
 | Operation | Credit cost | When consumed |
 |---|---|---|
-| `POST /html` | 1 credit per request | After request validation, before execution |
+| `POST /html` | 5 credits with JSON extraction; 1 for other outputs | After request validation, before execution |
 | `POST /screenshot` | 1 credit per request | After request validation, before execution |
 | `POST /spa-extract` | 1 credit per request | After request validation, before execution |
-| Cloud Browser (running) | 1 credit per started minute | From successful start until confirmed stop |
+| Cloud Browser (running) | 1 credit per started minute | From browser readiness until the first accepted stop |
 
 <Warning>
   Credits are **non-refundable** once consumed. If a browser task request fails during execution — after the credit has already been deducted — the credit is not returned. Validate your inputs before sending requests to avoid unnecessary credit loss.
 </Warning>
 
 <Note>
-  Cloud Browser billing is per **started minute**, rounded up. A browser that runs for 90 seconds consumes 2 credits. Repeated stop notifications do not trigger duplicate charges — billing ends at the first confirmed stop.
+  Cloud Browser billing is per **started minute**, rounded up. A browser that runs for 90 seconds consumes 2 credits. Repeated stop notifications do not trigger duplicate charges — billing ends at the first accepted stop; running capacity remains reserved until `stopped` is confirmed.
 </Note>
 
 ## Rate Limits
@@ -101,5 +101,5 @@ The following hard limits apply to all API requests. Requests that exceed these 
 |---|---|
 | Request body size | 1 MiB maximum |
 | `timeoutMs` parameter | 3,600,000 ms (1 hour) maximum |
-| Cloud Browser tabs on launch (`tabs` array) | 8 URLs maximum |
+| Cloud Browser Start body | Empty object or optional `includeCdp`; no `tabs` or settings overrides |
 | Cookie list (`cookies` array) | Up to 10,000 entries, within the 1 MiB request body cap |
