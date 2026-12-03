@@ -180,7 +180,8 @@
                   "zh/guides/screenshots",
                   "zh/guides/playwright-automation",
                   "zh/guides/cloud-browser-sessions",
-                  "zh/guides/scraper-examples"
+                  "zh/guides/scraper-examples",
+                  "zh/guides/cloud-browser-cdp-files"
                 ]
               },
               {

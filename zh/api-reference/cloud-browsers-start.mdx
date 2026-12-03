@@ -21,7 +21,11 @@ keywords:
   可选；若提供，必须与 x-api-key 对应的 Key ID 一致。
 </ParamField>
 
-请求必须包含 JSON 对象；无可选字段时发送 `{}`，不能省略请求体。成功返回 HTTP 200、ok 和 runtime。以配置所有者身份登录浏览器后，打开返回的 connectUrl。适用时，runtime 还会包含 expiresAt 和 idleExpiresAt。
+<ParamField body="includeCdp" default="true" type="boolean">
+  尝试在 runtime.cdpBaseUrl 中返回外部 CDP WebSocket 地址。设为 false 时该字段为 null，且不返回 cdpErrorCode。
+</ParamField>
+
+请求必须包含 JSON 对象；无可选字段时发送 `{}`，不能省略请求体。成功返回 HTTP 200、ok 和 runtime。以配置所有者身份登录浏览器后，打开返回的 connectUrl。启动响应不包含 expiresAt；最大运行期限和空闲期限应从 GET `/cloud-browsers/{id}` 读取，会话可能有 30 分钟空闲期限。
 
 若客户端在收到响应前断开，先查询配置再决定是否重试；已接受的启动可能继续执行。
 
@@ -33,7 +37,7 @@ keywords:
 | 403 | apiKeyId 与认证 Key 冲突。 |
 | 404 | 当前账号无法访问该配置。 |
 | 409 | 配置已活动、状态冲突，或并发已满（CLOUD_BROWSER_CONCURRENCY_LIMIT）。 |
-| 429 | API Key 或用户会话上限已满。 |
+| 429 | 请求频率超限，遵循 Retry-After。 |
 | 503 | 运行服务不可用或容量不足。 |
 
 ## 请求与响应示例
@@ -49,7 +53,8 @@ curl "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
   "runtime": {
     "status": "running",
     "sessionId": "6a8a30ad-4788-46cf-a900-a1a1162478b2",
-    "connectUrl": "https://app.adscrawl.net/dashboard/cloud-browser-viewer/?cloudBrowserId=7a631d48-afd7-47de-9fcb-8b57e62ccf75&sessionId=6a8a30ad-4788-46cf-a900-a1a1162478b2"
+    "connectUrl": "https://app.adscrawl.net/dashboard/cloud-browser-viewer/?cloudBrowserId=7a631d48-afd7-47de-9fcb-8b57e62ccf75&sessionId=6a8a30ad-4788-46cf-a900-a1a1162478b2",
+    "cdpBaseUrl": "wss://api.adscrawl.net/cloud-browser-runtime/<session-id>/cdp/devtools/browser/<id>?cdpToken=<cdp-token>"
   }
 }
 ```
@@ -57,3 +62,11 @@ curl "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
 ## 认证
 
 所有请求使用 `https://api.adscrawl.net`，并在 `x-api-key` 请求头中提供有效的账号 API Key。仅提供控制台 Cookie 或会话 JWT 会返回 HTTP 401。运行示例前设置 `ADSCRAWL_API_KEY`；操作单个配置时，将 `BROWSER_ID` 设为创建或列表接口返回的 UUID。
+
+## CDP 连接
+
+启动响应仅在 running 后返回。includeCdp 默认 true；若无法签发地址，runtime.cdpBaseUrl 为 null，并通过顶层 cdpErrorCode 说明原因（无具体错误码时为 CLOUD_CDP_UNAVAILABLE）。可稍后调用[获取 CDP 地址](/zh/api-reference/cloud-browsers-cdp-endpoint)。此时启动本身可能已经成功，请勿再次启动。
+
+完整 CDP URL 可控制会话，请勿记录或分享。每会话最多 4 个 CDP 连接；断开 CDP 或关闭查看器不会停止浏览器。结束后必须调用 stop。
+
+新增错误包括 409 CLOUD_BROWSER_SESSION_RECOVERY_REQUIRED、502 PROXY_CHECK_FAILED、503 CLUSTER_NO_CAPACITY（可能含 retryAfterMs、nextAvailableAt）、503 MANAGED_PROXY_UNAVAILABLE / CLOUD_RUNTIME_UNREACHABLE，以及 504 CLOUD_RUNTIME_TIMEOUT。启动超时后先查询状态。

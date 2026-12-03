@@ -1,0 +1,127 @@
+---
+title: "通过云浏览器 CDP 上传和下载文件"
+sidebarTitle: "CDP 文件传输"
+description: "获取连接级文件租约，将本地文件上传并绑定到云浏览器文件输入框，通过 API 下载已完成的文件，了解限额、清理和重连规则。"
+---
+
+云浏览器运行在远端，本地文件路径不能直接用于 DOM.setFileInputFiles。AdsCrawl 文件 API 先接收文件字节并返回 fileId，再通过持有同一租约的 CDP 连接绑定到文件输入框。下载文件也应通过 API 取回。
+
+需要运行中的云浏览器和有效付费套餐，文件操作不额外消耗 credits，仍按浏览器运行时间计费。
+
+## 获取地址与文件租约
+
+先获取[CDP 地址](/zh/api-reference/cloud-browsers-cdp-endpoint)，保持 WebSocket 打开，在根连接（不传 sessionId）发送：
+
+```json
+{"id":1,"method":"AdsCrawl.getFileLease","params":{}}
+```
+
+```json
+{"id":1,"result":{"connectionId":"3f0c9a7e1b2d4c5e8f6a7b8c9d0e1f2a","leaseId":"9a8b7c6d5e4f30211f2e3d4c5b6a7980"}}
+```
+
+两个值均为 32 位小写十六进制。每次新连接（包括重连相同 URL）必须获取新租约。关闭连接会使租约失效并删除该连接上传的所有文件。
+
+## 文件请求认证
+
+路径前缀为 `/cloud-browsers/{id}/sessions/{sessionId}`。每次请求重新检查套餐、归属、会话状态、token 和租约。
+
+| 请求头 | 内容 |
+| --- | --- |
+| x-api-key | 账号 API Key；也支持登录 Cookie 或 Bearer 会话 JWT。 |
+| X-Cloud-CDP-Token | WebSocket URL 查询参数 cdpToken 的值。 |
+| X-Cloud-CDP-Connection | connectionId。 |
+| X-Cloud-CDP-Lease | leaseId。 |
+
+完整 WebSocket URL 可控制浏览器，请勿记录或分享。
+
+## 上传并绑定文件
+
+POST /files 使用原始字节，Content-Type 为 application/octet-stream，Content-Length 必须精确。X-Cloud-File-Name 使用 UTF-8 文件名的百分号编码。下例中的环境变量来自当前连接的租约：
+
+```bash
+curl --fail-with-body -sS --max-time 65 \
+  -X POST "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/sessions/$SESSION_ID/files" \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H "X-Cloud-CDP-Token: $CDP_TOKEN" \
+  -H "X-Cloud-CDP-Connection: $CONNECTION_ID" \
+  -H "X-Cloud-CDP-Lease: $LEASE_ID" \
+  -H 'Content-Type: application/octet-stream' \
+  -H 'X-Cloud-File-Name: report%20Q3.pdf' \
+  --data-binary @report.pdf
+```
+
+```json
+{"fileId":"<opaque-file-id>","name":"report Q3.pdf","size":48213}
+```
+
+返回的 name 是浏览器可见文件名，重名时可能改为 report Q3 (1).pdf。解码后文件名须为 1–240 个 UTF-8 字节，不能有首尾空白、路径分隔符、控制字符，不能为 . 或 ..。空文件需 Content-Length: 0。
+
+在同一 WebSocket 的页面会话上发送：
+
+```json
+{
+  "id":12,
+  "sessionId":"<page-session-id>",
+  "method":"DOM.setFileInputFiles",
+  "params":{
+    "backendNodeId":42,
+    "loaderId":"<loader-id>",
+    "files":["<file-id>"]
+  }
+}
+```
+
+loaderId 必填，可从 Page.navigate 或 Page.getFrameTree 获取。iframe 内输入框还需 frameId。files 必须恰有一个 fileId，空数组或多个条目返回 CDP -32000；导航后需重新读取 loaderId，跨连接 fileId、错误 frame 或过期 loaderId 都会被拒绝。
+
+上传绑定应使用原始 CDP WebSocket 客户端，租约和 DOM.setFileInputFiles 必须来自同一连接；不能从另一个连接借用租约交给 Playwright/Puppeteer。
+
+## 下载
+
+在根连接启用下载：
+
+```json
+{"id":20,"method":"Browser.setDownloadBehavior","params":{"behavior":"allow","eventsEnabled":true}}
+```
+
+downloadPath 会被替换为该浏览器的隔离目录。Playwright connectOverCDP 的默认设置无需修改，但文件在远端，应通过以下 API 获取，而不是依赖 download.saveAs()。
+
+GET /downloads 使用上述四个认证头，最多返回 100 项：
+
+```json
+{"downloads":[{"id":"1b4e28ba-2fa1-41d2-883f-0016d3cca427","name":"export.csv","size":8192,"status":"completed"}]}
+```
+
+status 为 inProgress、completed 或 canceled。用有界轮询等待目标文件 completed，再 GET `/downloads/{download-id}/content`。响应为二进制附件，文件名在 Content-Disposition；只可获取 completed 文件。
+
+## 限额与生命周期
+
+| 限额 | 值 |
+| --- | --- |
+| 单个上传文件 | 32 MiB。 |
+| 会话上传总量 | 20 个文件、128 MiB，包括正在上传的文件，与交互查看器共用。 |
+| 每个浏览器下载存储 / 单次取回下载 | 128 MiB。 |
+| 每次文件请求 | 60 秒。 |
+| 每会话 CDP 连接 | 4。 |
+| 每次下载列表 | 100 项。 |
+
+上传文件属于上传它的连接，连接关闭即删除。下载在浏览器运行期间保留，任意具有有效租约的连接都可取回；停止会话或重启会删除下载。重启或会话变化会关闭全部 CDP 连接，需新 URL 和新租约。断开连接不会停止浏览器，任务结束后仍需调用 stop。
+
+## 错误处理
+
+| HTTP | 含义与处理 |
+| --- | --- |
+| 400 | 请求、文件名或下载 ID 非法。 |
+| 401 | API Key、CDP token 或租约格式非法。 |
+| 402 | PAID_PLAN_REQUIRED。 |
+| 403 | 来源被拒绝，从后端调用。 |
+| 404 | 浏览器、会话、文件不存在或不属于当前账号。 |
+| 409 | 浏览器未运行或已重启，重新获取地址。 |
+| 410 | File connection expired，重连并重新获取租约。 |
+| 413 | 文件大小或会话额度超限。 |
+| 502 | CLOUD_CDP_UPLOAD_UNCONFIRMED，可能已上传并占额度，不可自动重复上传；关闭连接清理全部上传，再重连获取租约后重试。 |
+| 503 | CLOUD_CDP_FILES_UNSUPPORTED，先重连并获取新租约；重连后仍出现才表示该浏览器不支持文件传输。 |
+| 503 | CLOUD_CDP_UNSUPPORTED 或运行服务暂时不可用。 |
+| 504 | CLOUD_CDP_FILES_PROBE_TIMEOUT，可重试该请求。 |
+
+410 与 503 CLOUD_CDP_FILES_UNSUPPORTED 均先重连、获取新租约，再重试一次。
