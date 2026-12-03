@@ -7,55 +7,87 @@ keywords:
   - "竞品发现 API"
   - "POST /similar-sites"
 api: "POST https://api.adscrawl.net/similar-sites"
-playground: "simple"
+playground: "interactive"
 ---
 
-AdsCrawl Similar websites 先通过 AI 理解目标网站的业务，再通过搜索引擎发现相关企业。提交目标网址后，可获得最多 8 个按相关性排序的推荐，以及目标网站资料和各候选网站的匹配分数。
-
-## 身份认证
-
-<ParamField header="x-api-key" type="string" required>
-  您的 AdsCrawl API Key。请在服务端应用中保存密钥，并通过请求头发送。
-</ParamField>
-
-使用 JSON 请求体，并设置 `Content-Type: application/json`。
+AdsCrawl `POST /similar-sites` 根据目标网站提供的业务寻找相似网站，等待搜索完成后返回目标信息与按相关性排列的候选列表。调用使用服务端 x-api-key，Content-Type 为 application/json。
 
 ## 请求参数
 
-<ParamField body="url" type="string">
-  用于发现相似网站的目标网址。以下示例使用 `https://adspower.net/`。
+<ParamField body="url" type="string" required>
+  公开 HTTP(S) 地址或域名，省略协议使用 HTTPS，仅支持端口 80 和 443。输入会去掉路径、查询和片段，从站点根地址开始采集。
 </ParamField>
 
-<ParamField body="timeoutMs" type="number">
-  请求超时，单位为毫秒。控制台的接入示例使用 `45000`，即 45 秒。
+<ParamField body="limit" default="10" type="integer">
+  1–20，候选数量上限，实际可能更少。
 </ParamField>
 
-`45000` 是示例配置，不代表已声明的默认值或上下限。建议让 HTTP 客户端等待时间长于请求的采集超时；以下示例为客户端预留 60 秒。
+<ParamField body="countryCode" default="GLOBAL" type="string">
+  候选搜索地区，支持 US、GB 等两位国家或地区码及 GLOBAL，不区分大小写。缺省或空值使用 GLOBAL，不限制单一国家。
+</ParamField>
 
-## 调用示例
+<ParamField body="timeoutMs" default="90000" type="integer">
+  10,000–120,000 毫秒，队列、采集、搜索和处理共享该预算；HTTP 客户端应额外预留响应交付时间。
+</ParamField>
 
-运行前，在本地终端或应用环境中设置 `ADSCRAWL_API_KEY`，并将示例网址替换为您希望研究的网站。
+请求体支持以上四个字段。
 
-<CodeGroup>
+## 示例
 
-```bash cURL
-curl --fail-with-body --max-time 60 \
+先在服务端设置 ADSCRAWL_API_KEY，并替换目标域名。
+
+### cURL
+
+```bash
+curl --fail-with-body --max-time 130 --include \
   --request POST 'https://api.adscrawl.net/similar-sites' \
   --header "x-api-key: ${ADSCRAWL_API_KEY}" \
   --header 'Content-Type: application/json' \
-  --data '{"url":"https://adspower.net/","timeoutMs":45000}'
+  --data '{"url":"example.com","limit":15,"countryCode":"GLOBAL","timeoutMs":90000}'
 ```
 
-```python Python
+### Node.js
+
+```javascript
+const response = await fetch('https://api.adscrawl.net/similar-sites', {
+  method: 'POST',
+  headers: {
+    'x-api-key': process.env.ADSCRAWL_API_KEY,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    url: 'example.com',
+    limit: 15,
+    countryCode: 'GLOBAL',
+    timeoutMs: 90000,
+  }),
+  signal: AbortSignal.timeout(130000),
+})
+
+if (!response.ok) {
+  throw new Error('HTTP ' + response.status + ' ' + await response.text())
+}
+
+console.log(await response.json())
+console.log('Credits charged', response.headers.get('x-credits-charged'))
+console.log('Credits refunded', response.headers.get('x-credits-refunded'))
+```
+
+### Python
+
+```python
 import json
 import os
-import urllib.request
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
-request = urllib.request.Request(
+request = Request(
     "https://api.adscrawl.net/similar-sites",
     data=json.dumps({
-        "url": "https://adspower.net/",
-        "timeoutMs": 45000,
+        "url": "example.com",
+        "limit": 15,
+        "countryCode": "GLOBAL",
+        "timeoutMs": 90000,
     }).encode("utf-8"),
     headers={
         "x-api-key": os.environ["ADSCRAWL_API_KEY"],
@@ -63,49 +95,73 @@ request = urllib.request.Request(
     },
     method="POST",
 )
-with urllib.request.urlopen(request, timeout=60) as response:
-    print(json.loads(response.read()))
+
+try:
+    with urlopen(request, timeout=130) as response:
+        print(json.load(response))
+        print("Credits charged", response.headers.get("X-Credits-Charged"))
+        print("Credits refunded", response.headers.get("X-Credits-Refunded"))
+except HTTPError as error:
+    raise SystemExit(f"HTTP {error.code} {error.read().decode('utf-8')}") from error
 ```
 
-```javascript Node.js
-const response = await fetch("https://api.adscrawl.net/similar-sites", {
-  method: "POST",
-  headers: {
-    "x-api-key": process.env.ADSCRAWL_API_KEY,
-    "Content-Type": "application/json",
+## 响应字段
+
+返回 HTTP 200 和 application/json。以下为示意数据：
+
+```json
+{
+  "target": {
+    "url": "https://example.com/",
+    "metadata": {"title":"Example","description":"Example description","logo":null},
+    "monthlyVisits": 350690
   },
-  body: JSON.stringify({
-    url: "https://adspower.net/",
-    timeoutMs: 45000,
-  }),
-  signal: AbortSignal.timeout(60000),
-});
-if (!response.ok) {
-  throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+  "candidates": [{
+    "url": "https://example.org/",
+    "brandName": "Example Research",
+    "score": 82,
+    "metadata": {"title":"Example Research","description":null,"logo":null},
+    "monthlyVisits": null
+  }]
 }
-console.log(await response.json());
 ```
-
-</CodeGroup>
-
-## 返回字段
-
-控制台的接入面板列出了以下字段。将结果映射到应用的数据模型前，请先检查实际返回的 JSON。
 
 | 字段 | 说明 |
 | --- | --- |
-| `target.url` | 目标网站的网址。 |
-| `target.title` | 目标网站的标题。 |
-| `target.description` | 目标网站的描述。 |
-| `target.logo` | 与目标网站关联的 Logo 信息。 |
-| `candidates[].url` | 推荐网站的网址。 |
-| `candidates[].title` | 推荐网站的标题。 |
-| `candidates[].score` | 相关性匹配分数，以 0 至 100 展示。 |
+| target.url | 采集后的最终地址，重定向后可能包含路径。 |
+| candidates | 按相关性排列，最多 limit 项；无符合条件结果时为 []。 |
+| candidates[].url | 通常为网站根地址；github.com、gitlab.com、google.com 及对应 www 主机保留原始路径、查询和片段。 |
+| candidates[].brandName | 字符串或 null，不可用时也可能省略。 |
+| candidates[].score | 0–100 相关性评分，不代表市场份额或搜索排名。 |
+| metadata.title / description / logo | target 和每个候选的 metadata 内部字段；字符串或 null。logo 为图标地址。 |
+| target.monthlyVisits / candidates[].monthlyVisits | 预估月访问量，数值或 null。 |
 
-匹配分数用于安排后续研究的优先级，不代表市场份额、搜索排名，也不能证明某个网站一定是直接竞品。推荐结果是研究候选名单，不是完整的市场清单。
+## 缓存与计费
 
-## 定期发现与研究
+成功且至少有一个候选时可缓存 24 小时；GLOBAL 与各地区分开缓存。缓存命中按实际候选数量计费。
 
-通过自己的调度器定期调用此接口并保存推荐名单。评估新发现的域名后，再使用独立的网页采集请求获取公开页面，对比定价、产品更新或营销活动。任务调度、快照比较和通知由您的应用完成，不属于此发现接口的返回字段。
+请求接受时预扣 max(10, limit)，成功后扣除 max(10, candidates.length) 并退还差额。空列表成功响应也为 10 credits。失败、超时或结算前取消会全额退还该请求预扣；验证码处理费用另计。例如 limit 为 15、返回一个候选时，扣 10、退 5。
 
-您也可以先在 [Similar websites 控制台](https://app.adscrawl.net/dashboard/similar-sites/)探索请求。打开 **Integration details** 查看调用示例，使用 **Download JSON** 检查已有结果。
+| 响应头 | 含义 |
+| --- | --- |
+| X-Credits-Charged | 实际扣除积分。 |
+| X-Credits-Refunded | 预扣退还差额。 |
+| X-Cache | HIT 使用缓存，MISS 未使用缓存。 |
+| X-Trace-Id | 排查请求的标识。 |
+
+## 常见错误
+
+| HTTP | code |
+| --- | --- |
+| 400 | INVALID_REQUEST、INVALID_URL、INVALID_LIMIT、INVALID_TIMEOUT、INVALID_COUNTRY_CODE、URL_HOST_NOT_ALLOWED、URL_PORT_NOT_ALLOWED。 |
+| 401 | API Key 缺失或无效。 |
+| 402 | INSUFFICIENT_CREDITS，请确保余额至少为 max(10, limit)。 |
+| 403 | BILLING_USER_REQUIRED。 |
+| 422 | READABILITY_CONTENT_NOT_FOUND，目标内容不足以识别业务。 |
+| 429 | 频率超限，遵循 Retry-After。 |
+| 500 | TASK_INTERRUPTED、SIMILAR_SITES_PHASE_FAILED。 |
+| 502 | TARGET_HTTP_ERROR、NAVIGATION_FAILED、CAPTCHA_CHALLENGE_FAILED、GOOGLE_SEARCH_EMPTY_CONTENT、SIMILAR_SITES_PHASE_FAILED。 |
+| 503 | GOOGLE_SEARCH_TEMPORARILY_UNAVAILABLE、CAPTCHA_CONFIGURATION_REQUIRED、SIMILAR_SITES_NOT_CONFIGURED、QUEUE_WAIT_TIMEOUT。 |
+| 504 | TASK_TIMEOUT、NAVIGATION_TIMEOUT、PROXY_CONNECTION_TIMEOUT。 |
+
+错误可能附带 requiredCredits、balance、retryable 或 upstreamStatus。临时搜索失败可包含 retryable: true。
