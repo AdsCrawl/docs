@@ -254,58 +254,13 @@ func main() {
 
 ## Persistent cloud browsers
 
-```go
-package main
+Use the current [Create](/api-reference/cloud-browsers-create) and [Start](/api-reference/cloud-browsers-start) APIs as separate operations. The former `launch` endpoint returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`; do not call SDK methods that still wrap it.
 
-import (
-    "context"
-    "fmt"
-    "log"
-    "os"
+Save proxy, region, cookies and fingerprint in `browserSettings` on Create or Update. Start sends `{}` or the optional `includeCdp` flag. With no proxy or region saved, the profile uses GLOBAL. If your installed SDK still requires a proxy argument for Start, use the current HTTP API and [session examples](/guides/cloud-browser-sessions) instead of those obsolete parameters.
 
-    adscrawl "github.com/AdsCrawl/adscrawl-go"
-)
+Start attempts to return `cdp.wsEndpoint` for automation and `runtime.connectUrl` for the profile owner to watch and interact through Live. Pause the Agent for login or verification, let the owner finish through Live, then reread the page before resuming. A CDP lookup failure does not mean browser startup failed: check the profile and retry the CDP endpoint without creating another profile.
 
-func main() {
-    server := os.Getenv("ADSCRAWL_PROXY_SERVER")
-    if server == "" {
-        log.Fatal("set ADSCRAWL_PROXY_SERVER before launching a cloud browser")
-    }
-
-    client, err := adscrawl.NewClient(adscrawl.Config{})
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    ctx := context.Background()
-    launched, err := client.CloudBrowsers.Launch(ctx, adscrawl.LaunchCloudBrowserOptions{
-        StartCloudBrowserOptions: adscrawl.StartCloudBrowserOptions{
-            Proxy: &adscrawl.Proxy{
-                Server:   server,
-                Username: os.Getenv("ADSCRAWL_PROXY_USERNAME"),
-                Password: os.Getenv("ADSCRAWL_PROXY_PASSWORD"),
-            },
-        },
-        Tabs: []any{"https://www.adscrawl.net"},
-    })
-    if err != nil {
-        log.Fatal(err)
-    }
-    defer func() {
-        if _, err := client.CloudBrowsers.Stop(ctx, launched.ID); err != nil {
-            log.Printf("stop browser: %v", err)
-        }
-    }()
-
-    profile, err := client.CloudBrowsers.Get(ctx, launched.ID)
-    if err != nil {
-        log.Fatal(err)
-    }
-    fmt.Println(profile.ID, profile.Runtime.Status)
-}
-```
-
-Cloud browser API-key starts and launches require an explicit top-level proxy. A `stopping` response means shutdown is pending; poll `Get` until `stopped`. A failed launch may return a cleanup profile ID in `*adscrawl.APIError`.
+List, Get, Create, Update, Start, Stop and Delete use an API key; Live uses the profile owner's login session. Call Stop when finished. Billing ends at the first accepted stop; running capacity is released only at `stopped`. Use bounded polling for `stopping`.
 
 ## Configuration and errors
 

@@ -4,7 +4,7 @@ sidebarTitle: "Pricing"
 description: "Compare Free, Hobby, Starter, and Pro plans. Choose the credit allowance, Cloud Browser profiles, and API keys that fit your automation needs."
 ---
 
-AdsCrawl uses a credit-based pricing model: every plan comes with a monthly credit allowance (or a one-time grant on Free) that you spend as you use the API. Browser task requests each consume one credit, and Cloud Browsers bill at one credit per started minute. Pick the plan that matches your volume — start on Free to explore the APIs, then move to a paid tier when you need more credits, more saved browser profiles, or more API keys.
+AdsCrawl uses a credit-based pricing model: every plan comes with a monthly credit allowance (or a one-time grant on Free) that you spend as you use the API. HTML requests with JSON extraction cost 5 credits; other HTML outputs, screenshots and SPA extraction cost 1 credit. Cloud Browsers cost 1 credit per started minute. Pick the plan that matches your volume — start on Free to explore the APIs, then move to a paid tier when you need more credits, more saved browser profiles, or more API keys.
 
 <CardGroup cols={2}>
   <Card title="Free" icon="gift">
@@ -67,7 +67,7 @@ AdsCrawl uses a credit-based pricing model: every plan comes with a monthly cred
 </Accordion>
 
 <Accordion title="What counts as one credit?">
-  Each browser task request (POST `/html`, POST `/screenshot`, POST `/spa-extract`) consumes **1 credit** when the request passes validation and before execution begins. Cloud Browsers consume **1 credit per started minute**, counted from a successful start until the browser stops. Credits are not refunded if a request fails after consumption has already occurred.
+  POST `/html` with JSON extraction costs 5 credits; other HTML outputs, screenshots and SPA extraction cost 1 credit, charged after validation and before execution. Cloud Browsers cost 1 credit per started minute from readiness until the first accepted stop; the running slot is released when `stopped` is confirmed. Credits are not refunded if a request fails after consumption has already occurred.
 </Accordion>
 
 <Accordion title="How many API keys are included?">

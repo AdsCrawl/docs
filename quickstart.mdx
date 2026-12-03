@@ -44,8 +44,8 @@ AdsCrawl is designed to be usable from your first request. This guide walks you 
       Set `contentMode` to control what you get back:
 
       * `"html"` — full rendered page HTML (default)
-      * `"markdown"` — clean, readable Markdown extracted by the Readability parser
-      * `"json"` — structured article object with title, byline, excerpt, and body
+      * `"markdown"` — page Markdown; use `extractionMode: "article"` for articles
+      * `"json"` — an extracted top-level object with content-dependent fields. Use `formats` for a JSON `prompt` and `schema`; do not also set `contentMode`. JSON extraction costs 5 credits; other outputs cost 1.
 
       <CodeGroup>
         ```bash cURL

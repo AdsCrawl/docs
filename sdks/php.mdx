@@ -167,28 +167,13 @@ try {
 
 ## Persistent cloud browsers
 
-```php
-<?php
+Use the current [Create](/api-reference/cloud-browsers-create) and [Start](/api-reference/cloud-browsers-start) APIs as separate operations. The former `launch` endpoint returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`; do not call SDK methods that still wrap it.
 
-require __DIR__ . '/vendor/autoload.php';
+Save proxy, region, cookies and fingerprint in `browserSettings` on Create or Update. Start sends `{}` or the optional `includeCdp` flag. With no proxy or region saved, the profile uses GLOBAL. If your installed SDK still requires a proxy argument for Start, use the current HTTP API and [session examples](/guides/cloud-browser-sessions) instead of those obsolete parameters.
 
-use AdsCrawl\Client;
+Start attempts to return `cdp.wsEndpoint` for automation and `runtime.connectUrl` for the profile owner to watch and interact through Live. Pause the Agent for login or verification, let the owner finish through Live, then reread the page before resuming. A CDP lookup failure does not mean browser startup failed: check the profile and retry the CDP endpoint without creating another profile.
 
-$client = new Client();
-$launched = $client->cloudBrowsers->launch([
-    'proxy' => ['server' => getenv('ADSCRAWL_PROXY_SERVER')],
-    'tabs' => ['https://www.adscrawl.net'],
-]);
-$browserId = $launched['id'];
-try {
-    $profile = $client->cloudBrowsers->get($browserId);
-    echo $profile['runtime']['status'];
-} finally {
-    $client->cloudBrowsers->stop($browserId);
-}
-```
-
-API-key starts and launches require an explicit top-level custom proxy. A `stopping` response means shutdown is pending; poll `get()` until `stopped`. A failed launch may expose a cleanup profile ID as `ApiException::$resourceId`.
+List, Get, Create, Update, Start, Stop and Delete use an API key; Live uses the profile owner's login session. Call Stop when finished. Billing ends at the first accepted stop; running capacity is released only at `stopped`. Use bounded polling for `stopping`.
 
 ## Configuration and errors
 

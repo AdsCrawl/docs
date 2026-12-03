@@ -533,7 +533,7 @@ The runtime status object returned by cloud browser endpoints. It describes the 
 </Warning>
 
 <ResponseField name="runtimeKind" type='"neko" | "worker_cdp"'>
-  The type of runtime backing this browser session. `"neko"` provides an interactive browser and omits `cdpBaseUrl`. `"worker_cdp"` exposes a CDP endpoint and may include `cdpBaseUrl`.
+  The type of runtime backing this browser session. `"neko"` supports Live interaction and optional external CDP automation. Start returns current CDP connection information in the top-level `cdp` object; do not infer CDP availability from runtimeKind alone.
 </ResponseField>
 
 <ResponseField name="status" type='"starting" | "running" | "stopping" | "stopped"' required>
@@ -562,7 +562,7 @@ The runtime status object returned by cloud browser endpoints. It describes the 
 </ResponseField>
 
 <ResponseField name="cdpBaseUrl" type="string">
-  The CDP base URL with a temporary token. Only returned by `worker_cdp` runtimes.
+  Legacy runtimes may include this field. For current persistent browsers, connect directly to the top-level `cdp.wsEndpoint` returned by Start, or retrieve it from the CDP endpoint API. `cdp.cdpBaseUrl` is for HTTP discovery.
 </ResponseField>
 
 <Note>

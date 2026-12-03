@@ -44,77 +44,32 @@ When a cloud browser is `running`, the `runtime.connectUrl` field contains a URL
   **Closing the viewer tab does not stop billing.** The browser continues running — and consuming credits — until you explicitly call `POST /cloud-browsers/:id/stop`. Always stop the browser through the API or dashboard when you are done.
 </Warning>
 
-## Two ways to create and start
+## Create and start
 
-### Option 1: Create then Start
-
-Use this approach when you want to save a profile for later or when you need fine-grained control over when the browser starts.
-
-<div itemScope itemType="https://schema.org/HowTo">
-  <span itemProp="name" hidden>Option 1: Create then Start</span>
-
-  <Steps>
-    <Step title="Create the profile">
-      <div itemProp="step" itemScope itemType="https://schema.org/HowToStep">
-        <span itemProp="name" hidden>Create the profile</span>
-
-        <p itemProp="text">`POST /cloud-browsers` saves the profile configuration and returns an `id`. The browser is **not** started yet and consumes no running quota.</p>
-      </div>
-
-      ```bash
-      curl --fail-with-body -sS -X POST "https://api.adscrawl.net/cloud-browsers" \
-        -H "X-API-Key: YOUR_API_KEY" \
-        -H "Content-Type: application/json" \
-        -d '{
-          "remark": "work profile",
-          "browserSettings": {
-            "viewport": { "width": 1440, "height": 900 }
-          }
-        }'
-      ```
-    </Step>
-
-    <Step title="Start the browser">
-      <div itemProp="step" itemScope itemType="https://schema.org/HowToStep">
-        <span itemProp="name" hidden>Start the browser</span>
-
-        <p itemProp="text">`POST /cloud-browsers/:id/start` launches the saved profile. Send `{}` to reuse the saved configuration. Save proxy, cookies and fingerprint settings on Create or Update.</p>
-      </div>
-
-      ```bash
-      curl --fail-with-body -sS \
-        "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
-        -H "x-api-key: $ADSCRAWL_API_KEY" \
-        -H "Content-Type: application/json" --data '{}'
-      ```
-
-      The endpoint waits for startup confirmation and returns `200` only once the browser reaches `running`.
-    </Step>
-  </Steps>
-</div>
-
-### Option 2: Launch in one step
-
-`POST /cloud-browsers/launch` creates the profile **and** starts the browser in a single request, waiting for `running` before returning `201`. Use this when you want to open a browser immediately without a separate create step.
+Create the saved profile first, then start it. Create consumes no running slot. Omitted proxy and country settings use GLOBAL.
 
 ```bash
+curl --fail-with-body -sS https://api.adscrawl.net/cloud-browsers \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H 'Content-Type: application/json' \
+  --data '{"remark":"Agent workflow","browserSettings":{"countryCode":"GLOBAL"}}'
+
+# Set BROWSER_ID to the id returned by Create before starting.
 curl --fail-with-body -sS --max-time 200 \
-  -X POST "https://api.adscrawl.net/cloud-browsers/launch" \
-  -H "X-API-Key: YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "proxy": {
-      "server": "http://proxy.example.com:8080",
-      "username": "proxy-user",
-      "password": "proxy-password"
-    },
-    "tabs": ["https://example.com"]
-  }'
+  "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H 'Content-Type: application/json' --data '{}'
 ```
 
-<Warning>
-  Each call to `POST /cloud-browsers/launch` creates a **new profile** — there is no idempotency key. If the request fails or the response is lost, inspect `GET /cloud-browsers` before retrying. Never automatically repeat a failed launch call without checking whether a profile was created.
-</Warning>
+The former `POST /cloud-browsers/launch` returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`. Use Create and Start separately.
+
+### CDP automation and Live human handoff
+
+Start attempts to include a `cdp` object by default. Connect Playwright, Puppeteer or an Agent such as Codex or Claude Code through `cdp.wsEndpoint`. Open `runtime.connectUrl` to watch the same browser through Live.
+
+When login, verification or a human decision is needed, pause the Agent and return the Live URL to the profile owner. After the person finishes, reread the page and resume. This keeps passwords and verification codes out of the prompt; an Agent with CDP access can still operate the authenticated session. Pause current actions before adjusting the plan so the person and Agent do not act simultaneously.
+
+Set `includeCdp: false` to skip CDP lookup. If Start succeeds but `cdp` is `null`, inspect the top-level `cdpErrorCode` and retry the [CDP endpoint](/api-reference/cloud-browsers-cdp-endpoint), without recreating or restarting the browser. See [CDP and file transfer](/guides/cloud-browser-cdp-files) for upload and download leases.
 
 ## Saved settings and authentication
 
@@ -122,11 +77,11 @@ The list, detail, create, start, stop, update and delete profile APIs require an
 
 Save `browserSettings.countryCode` (for example `US` or `GLOBAL`) or `browserSettings.proxy` when creating or updating the profile. Supply custom proxy credentials in separate `username` and `password` fields. Start with `{}` to reuse these saved settings.
 
-[Update](/api-reference/cloud-browsers-update) replaces a supplied `browserSettings` object, so include every editable setting you want to retain. An `accounts` array replaces the saved login list; `[]` clears it. [Delete](/api-reference/cloud-browsers-delete) permanently removes a stopped profile and its saved data.
+[Update](/api-reference/cloud-browsers-update) replaces a supplied `browserSettings` object, so include every editable setting you want to retain. A cookies-only update is the partial-update exception. An `accounts` array replaces the saved login list; `[]` clears it. [Delete](/api-reference/cloud-browsers-delete) permanently removes a stopped profile and its saved data.
 
 ## Credit billing
 
-Cloud browsers are billed at **1 credit per started minute**, rounded up, from the moment the browser successfully reaches `running` until stop is confirmed. A `202 stopping` response means shutdown is still in progress — credits continue until `runtime.status` is `stopped`. Poll `GET /cloud-browsers/:id` with a bounded retry loop to confirm the stop.
+Cloud browsers cost 1 credit per started minute from browser readiness until the first accepted stop. Billing ends at stop acceptance; the running slot is released only when `stopped` is confirmed. On `202 stopping`, poll `GET /cloud-browsers/:id` with a bounded retry loop.
 
 Calling stop multiple times does not charge twice; repeated stops on an already-stopped profile return `200` with `runtime.status: "stopped"` at no cost.
 
@@ -138,9 +93,6 @@ Calling stop multiple times does not charge twice; repeated stops on an already-
   </Card>
   <Card title="Create Profile" icon="plus" href="/api-reference/cloud-browsers-create">
     Save a new browser profile without starting a runtime.
-  </Card>
-  <Card title="Launch" icon="rocket" href="/api-reference/cloud-browsers-launch">
-    Create and start a browser in one request, waiting for running.
   </Card>
   <Card title="Start" icon="play" href="/api-reference/cloud-browsers-start">
     Start a previously saved profile and wait for running confirmation.
