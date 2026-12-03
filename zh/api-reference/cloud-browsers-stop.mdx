@@ -45,7 +45,7 @@ playground: "interactive"
 | 500 | 停止失败或超时 **不是** 已确认停止。浏览器可能仍处于 `stopping` 状态并继续占用运行槽位。请通过 `GET /cloud-browsers/{id}` 检查配置状态，并在服务恢复后重试停止。 |
 
 <Warning>
-  **关闭查看器标签页不会停止浏览器。** 务必调用 `POST /cloud-browsers/{id}/stop` 来结束会话并停止计费。计费会按每分钟 1 积分持续，直到确认停止。
+  **关闭查看器标签页不会停止浏览器。** 务必调用 `POST /cloud-browsers/{id}/stop` 来结束会话并停止计费。按每开始一分钟 1 积分计费，首次接受 stop 时停止计费；运行名额在确认 stopped 后才释放。
 </Warning>
 
 <Info>
@@ -108,3 +108,5 @@ curl --fail-with-body --silent --show-error --max-time 65 \
 ```
 
 </ResponseExample>
+
+从浏览器就绪到首次接受停止按每开始一分钟 1 credit 计费。计费在停止首次被接受时结束；运行名额在确认 stopped 后才释放。202 表示另一个停止正在执行，需轮询详情；409 CDP_SESSION_STARTING 应等待后再次停止；409 CLOUD_BROWSER_SESSION_RECOVERY_REQUIRED 需携配置 ID 和 traceId 联系支持。503 / 500 表示无法确认停止，名额仍被占用，查询状态后稍后重试。

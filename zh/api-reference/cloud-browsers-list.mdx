@@ -6,14 +6,14 @@ api: "GET /cloud-browsers"
 playground: "interactive"
 ---
 
-检索你账户下所有已保存的云浏览器配置文件，并附带一些全账户配额字段，告诉你最多可保存多少配置文件（`limit`）、同时可运行多少个（`runningLimit`），以及当前已占用多少个运行槽位（`runningCount`）。此端点接受 `x-api-key`、`Authorization: Bearer` 会话 JWT 或 Dashboard 会话 Cookie 进行认证。
+检索你账户下所有已保存的云浏览器配置文件，并附带一些全账户配额字段，告诉你最多可保存多少配置文件（`limit`）、同时可运行多少个（`runningLimit`），以及当前已占用多少个运行槽位（`runningCount`）。此配置接口仅接受有效账号 API Key（`x-api-key`）；单独使用会话 JWT 或 Dashboard Cookie 会返回 401。
 
 <ParamField query="page" default="1" type="integer">
   要获取的页码。默认为 `1`；无效或非正值会回退到 `1`。上限为 `10000`。
 </ParamField>
 
 <ParamField query="pageSize" default="10" type="integer">
-  每页返回的配置文件数量。默认为 `10`；无效或非正值会回退到 `10`。最大值为 `10`。
+  1–100，超过 100 时截断。缺省、无效或非正数时，有 id 则使用 id 数量，否则为 10。
 </ParamField>
 
 ## 响应
@@ -186,3 +186,7 @@ curl --fail-with-body --silent --show-error --max-time 65 \
 ```
 
 </ResponseExample>
+
+<ParamField query="id" type="string[]">
+  可重复提供 1–100 个配置 ID；未知或无权访问的 ID 被忽略。pageSize 缺省或无效时，有 id 则默认使用 id 数量，否则为 10。region 也支持 GLOBAL。
+</ParamField>

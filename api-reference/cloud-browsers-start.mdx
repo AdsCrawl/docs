@@ -21,6 +21,10 @@ Send `{}` to start the profile with its saved configuration. Configure the proxy
   Optional; must match the ID of the authenticated API key when supplied.
 </ParamField>
 
+<ParamField body="includeCdp" default="true" type="boolean">
+  Try to return the external CDP WebSocket URL in runtime.cdpBaseUrl. With false, that field is null and cdpErrorCode is omitted.
+</ParamField>
+
 ```bash
 curl "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
   -H "x-api-key: $ADSCRAWL_API_KEY" -H 'Content-Type: application/json' --data '{}'
@@ -34,12 +38,13 @@ HTTP 200 example:
   "runtime": {
     "status": "running",
     "sessionId": "6a8a30ad-4788-46cf-a900-a1a1162478b2",
-    "connectUrl": "https://app.adscrawl.net/dashboard/cloud-browser-viewer/?cloudBrowserId=7a631d48-afd7-47de-9fcb-8b57e62ccf75&sessionId=6a8a30ad-4788-46cf-a900-a1a1162478b2"
+    "connectUrl": "https://app.adscrawl.net/dashboard/cloud-browser-viewer/?cloudBrowserId=7a631d48-afd7-47de-9fcb-8b57e62ccf75&sessionId=6a8a30ad-4788-46cf-a900-a1a1162478b2",
+    "cdpBaseUrl": "wss://api.adscrawl.net/cloud-browser-runtime/<session-id>/cdp/devtools/browser/<id>?cdpToken=<cdp-token>"
   }
 }
 ```
 
-Open the returned `connectUrl` in a browser signed in as the owner. The runtime can also include `expiresAt` and `idleExpiresAt` when those deadlines apply. If the client disconnects before receiving the response, check Get before retrying. An accepted start can continue after disconnection.
+Open the returned `connectUrl` in a browser signed in as the owner. The start response omits `expiresAt`. Read maximum runtime and idle deadlines from GET `/cloud-browsers/{id}`; the session can have a 30-minute idle deadline. If the client disconnects before receiving the response, check Get before retrying. An accepted start can continue after disconnection.
 
 | HTTP status | Meaning |
 | --- | --- |
@@ -48,9 +53,17 @@ Open the returned `connectUrl` in a browser signed in as the owner. The runtime 
 | 403 | The supplied `apiKeyId` conflicts with the authenticated key. |
 | 404 | Profile unavailable to this account. |
 | 409 | Profile already active, session state conflict, or account concurrency exhausted (`CLOUD_BROWSER_CONCURRENCY_LIMIT`). |
-| 429 | Session limit for the API key or user reached. |
+| 429 | Request rate limit reached. Honor Retry-After. |
 | 503 | Runtime unavailable or service capacity exhausted. |
 
 ## Authentication
 
 All requests use `https://api.adscrawl.net` and require an active account API key in `x-api-key`. A dashboard cookie or session JWT alone returns HTTP 401. Set `ADSCRAWL_API_KEY` before running the examples. For one profile, set `BROWSER_ID` to its saved UUID.
+
+## Connect over CDP
+
+Start returns only once the browser is running. includeCdp defaults to true. If issuing the URL fails, runtime.cdpBaseUrl is null and a top-level cdpErrorCode explains why (CLOUD_CDP_UNAVAILABLE when no specific code is available). Call [Get CDP endpoint](/api-reference/cloud-browsers-cdp-endpoint) later. The browser may already be running; do not start it again.
+
+The full CDP URL grants control of the session. Do not log or share it. Each session accepts up to four CDP connections. Disconnecting CDP or closing the viewer does not stop the browser; call stop when finished.
+
+Additional errors include 409 CLOUD_BROWSER_SESSION_RECOVERY_REQUIRED, 502 PROXY_CHECK_FAILED, 503 CLUSTER_NO_CAPACITY (may include retryAfterMs and nextAvailableAt), 503 MANAGED_PROXY_UNAVAILABLE / CLOUD_RUNTIME_UNREACHABLE, and 504 CLOUD_RUNTIME_TIMEOUT. Query the profile after a start timeout.

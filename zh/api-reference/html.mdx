@@ -1,465 +1,215 @@
 ---
-title: "渲染 HTML、Markdown 或 Article JSON"
+title: "采集 HTML、Markdown、JSON 与截图"
 sidebarTitle: "渲染 HTML"
-description: "通过住宅代理加载任意公开 URL，返回完整渲染的原始 HTML、可读 Markdown 或结构化文章 JSON。"
+description: "使用 contentMode 返回单种内容，或通过 formats 组合 HTML、Markdown、JSON 和截图，支持自定义提取与快照缓存。"
 api: "POST /html"
 playground: "interactive"
 ---
 
-使用 `POST /html` 在真实浏览器中加载任意公开 URL，并以应用所需的格式返回渲染后的内容。选择 `"html"` 获取完整 DOM，选择 `"markdown"` 获取干净可读的文章内容，或选择 `"json"` 获取包含标题、作者、摘要和正文结构的 Readability 结构化数据。所有请求均通过住宅代理并配合随机浏览器指纹进行路由。
+AdsCrawl `POST /html` 可获取 HTML、Markdown、结构化 JSON 或 PNG 截图。使用 `contentMode` 直接返回单种内容，或使用 `formats` 在一个 JSON 响应中返回多种结果。请求在服务端调用，使用 `x-api-key` 和 `Content-Type: application/json`，请求体最大 1 MiB。
+
+## 请求参数
 
 <ParamField body="url" type="string" required>
-  目标页面 URL。仅支持 80 和 443 端口。
+  公开 HTTP(S) 页面地址，仅支持端口 80 和 443。
 </ParamField>
 
 <ParamField body="contentMode" type="string">
-  控制响应格式。可选值：`"html"`（默认）、`"markdown"`、`"json"`。`"markdown"` 和 `"json"` 均使用 Readability 提取可读文章内容。
+  html（默认）、markdown 或 json；与 formats 互斥。
+</ParamField>
+
+<ParamField body="formats" type="array">
+  非空数组，可包含 html、markdown、json、screenshot 或一个 JSON 配置对象。即使只有一种格式，也返回 JSON 包装对象；重复格式只返回一次。
 </ParamField>
 
 <ParamField body="selector" type="string">
-  在提取前等待第一个匹配的 CSS 元素出现。当 `contentMode` 为 `"html"` 时，仅返回该元素的 HTML。当为 `"markdown"` 或 `"json"` 时，Readability 将针对该元素运行。如果未找到选择器，则返回 `422 CONTENT_SELECTOR_NOT_FOUND`。
+  将内容提取或截图限定为首个匹配元素。未匹配返回 422 CONTENT_SELECTOR_NOT_FOUND。
+</ParamField>
+
+<ParamField body="extractionMode" type="string">
+  Markdown 提取模式：page（默认）提取页面内容，article 提取文章正文。使用 formats 时需包含 markdown。
+</ParamField>
+
+<ParamField body="onlyMainContent" type="boolean">
+  page 模式的 Markdown 默认 true，聚焦主要内容；false 可保留更多导航、页脚等周边内容。
+</ParamField>
+
+<ParamField body="fullPage" type="boolean">
+  截图默认 true，截取整页；false 截取当前视口。selector 优先。
 </ParamField>
 
 <ParamField body="waitUntil" type="string">
-  在提取内容前等待的导航事件。默认值为 `"load"`。
-
-  | Value | Behaviour |
-  | --- | --- |
-  | `"domcontentloaded"` | 等待 DOMContentLoaded。HTML 已解析，无需等待图片等次要资源。推荐用于 HTML 提取。 |
-  | `"load"` | 等待页面和依赖资源（图片、样式表）加载完成后的 `window.load`。 |
-  | `"networkidle"` | 等待至少 500 毫秒内没有任何网络连接。长轮询、分析脚本或懒加载资源可能导致超时。 |
+  浏览器导航等待条件：domcontentloaded、load 或 networkidle。含截图默认 load，其余浏览器请求默认 domcontentloaded。networkidle 等待至少 500 毫秒无网络活动，持续请求的页面可能超时。
 </ParamField>
 
-<ParamField body="timeoutMs" type="number">
-  任务完成的最长等待时间，单位为毫秒。必须是正整数且不超过 `3,600,000`。超出范围的值将回退为服务器默认值。
+<ParamField body="timeoutMs" type="integer">
+  采集预算，单位毫秒，1–3,600,000，默认 120,000；无效值使用默认值。队列、采集和提取共享预算，预算内完成后交付最多另需 30 秒，默认建议 HTTP 客户端超时设为约 160 秒。
 </ParamField>
 
-<ParamField body="viewport" type="object">
-  渲染页面时使用的视口尺寸。
-
-  <Expandable title="viewport 字段">
-    <ParamField body="width" type="number">
-      视口宽度，单位为像素。
-    </ParamField>
-
-    <ParamField body="height" type="number">
-      视口高度，单位为像素。
-    </ParamField>
-  </Expandable>
+<ParamField body="maxAge" type="integer">
+  可复用 HTML 快照的最大年龄，单位毫秒，非负安全整数。默认通常可复用两天内快照，可能因站点而异。0 跳过快照读取。
 </ParamField>
 
-<ParamField body="locale" type="string">
-  浏览器语言环境，例如 `"en-US"` 或 `"zh-CN"`。会影响 `navigator.language` 和 `Accept-Language` header。
+<ParamField body="storeInCache" type="boolean">
+  是否保存符合条件的新 HTML 快照，默认 true。与 maxAge: 0 一起设为 false，可同时跳过快照读取和写入。
 </ParamField>
 
-<ParamField body="timezoneId" type="string">
-  IANA 时区标识符，例如 `"Asia/Shanghai"` 或 `"America/New_York"`。
-</ParamField>
+## 浏览器与代理设置
 
-<ParamField body="geolocation" type="object">
-  通过 Geolocation API 暴露给页面的地理位置坐标。
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| viewport | object | width、height，单位像素。 |
+| locale / timezoneId | string | 浏览器语言与 IANA 时区，例如 zh-CN、Asia/Shanghai。 |
+| geolocation | object | latitude、longitude。 |
+| countryCode | string | 托管代理地区，如 US、DE；省略或 GLOBAL 自动选择，与 proxy 互斥。 |
+| proxy | object | server 或 protocol、host、port；username/password 独立提供。 |
+| userAgent | string | 自定义 User-Agent。 |
+| userAgentMode | string | random 或 custom；未传 userAgent 默认 random。 |
+| userAgentOs | string | 随机 UA 使用 windows（默认）或 macos。 |
+| fingerprint | object | 指纹设置，参阅[Schema](/zh/api-reference/schemas)。 |
+| cookies | array | 每项需要 name、value、domain。 |
 
-  <Expandable title="geolocation 字段">
-    <ParamField body="latitude" type="number">
-      纬度，以十进制度数表示。
-    </ParamField>
+## 响应格式
 
-    <ParamField body="longitude" type="number">
-      经度，以十进制度数表示。
-    </ParamField>
-  </Expandable>
-</ParamField>
+| 选项 | Content-Type | 响应 |
+| --- | --- | --- |
+| contentMode: html | text/html | HTML 文本，指定 selector 时为匹配元素的 HTML。 |
+| contentMode: markdown | text/markdown; charset=utf-8 | Markdown 文本。 |
+| contentMode: json | application/json | 从页面提取的顶层对象，字段取决于页面与提取要求。 |
+| formats | application/json; charset=utf-8 | 所选字段组成的对象：html、markdown 为字符串，json 为对象，screenshot 为公开 PNG 链接。 |
 
-<ParamField body="proxy" type="object">
-  自定义代理配置。不能与 `countryCode` 同时使用。提供 `server` 或拆分形式（`protocol` + `host` + `port`）。不能将凭据嵌入 `server` 中。
+JSON 提取不保证固定的文章字段。以下为多格式响应示意：
 
-  <Expandable title="proxy 字段">
-    <ParamField body="server" type="string">
-      完整的代理 URL，如 `http://host:port` 或 `socks5://host:port`。不能与 `host` 同时使用。
-    </ParamField>
-
-    <ParamField body="protocol" type="string">
-      `"http"` 或 `"socks5"`。用于拆分形式。
-    </ParamField>
-
-    <ParamField body="host" type="string">
-      代理主机。用于拆分形式。
-    </ParamField>
-
-    <ParamField body="port" type="number | string">
-      端口，范围为 1 到 65535。
-    </ParamField>
-
-    <ParamField body="username" type="string">
-      代理用户名。必须与 `password` 一起提供。
-    </ParamField>
-
-    <ParamField body="password" type="string">
-      代理密码。必须与 `username` 一起提供。
-    </ParamField>
-  </Expandable>
-</ParamField>
-
-<ParamField body="countryCode" type="string">
-  管理的住宅代理区域。不能与 `proxy` 同时使用。
-
-  - `"GLOBAL"`：从 15 个热门区域中动态选择出口。
-  - 两位字母国家代码（例如 `"US"`、`"DE"`）：优先使用该区域的受信任代理，并支持动态回退。
-  - 省略：自动随机选择受信任代理。
-</ParamField>
-
-<ParamField body="userAgentMode" type="string">
-  `"random"` 让服务器从其库中选择 User-Agent。未显式提供 `userAgent` 的请求已默认使用 `"random"`。
-</ParamField>
-
-<ParamField body="userAgentOs" type="string">
-  当 `userAgentMode` 为 `"random"` 时使用的操作系统。可选值：`"windows"`（默认）或 `"macos"`。
-</ParamField>
-
-<ParamField body="userAgent" type="string">
-  显式指定 User-Agent 字符串。覆盖随机选择。
-</ParamField>
-
-<ParamField body="fingerprint" type="object">
-  浏览器指纹设置。省略时，所有信号默认随机，同时保持操作系统、GPU、CPU、内存、字体和设备信号的一致性。
-
-  <Expandable title="fingerprint 字段">
-    <ParamField body="webRtc" type="string">
-      `"forward"` 使用代理出口地址。也可使用 `"real"` 或 `"disabled"`。
-    </ParamField>
-
-    <ParamField body="webGl" type="string">
-      `"random"` 或 `"real"`。控制 WebGL 厂商和渲染器元数据。
-    </ParamField>
-
-    <ParamField body="webGpu" type="string">
-      `"random"`、`"real"` 或 `"disabled"`。随机模式遵循 WebGL GPU 设置。
-    </ParamField>
-
-    <ParamField body="webGlImage" type="string">
-      `"random"` 或 `"real"`。控制 WebGL 图像噪声。
-    </ParamField>
-
-    <ParamField body="canvas" type="string">
-      `"random"` 或 `"real"`。控制 canvas 噪声。
-    </ParamField>
-
-    <ParamField body="audioContext" type="string">
-      `"random"` 或 `"real"`。控制音频指纹噪声。
-    </ParamField>
-
-    <ParamField body="clientRects" type="string">
-      `"random"` 或 `"real"`。控制布局测量噪声。
-    </ParamField>
-
-    <ParamField body="speechVoices" type="string">
-      `"random"` 或 `"real"`。返回与操作系统匹配的语音列表。
-    </ParamField>
-
-    <ParamField body="fonts" type="string">
-      `"random"` 或 `"real"`。返回与操作系统匹配的字体列表。
-    </ParamField>
-
-    <ParamField body="hardware" type="string">
-      `"random"` 或 `"real"`。生成一致的 CPU 线程数和内存配对。
-    </ParamField>
-
-    <ParamField body="doNotTrack" type="string">
-      `"random"`、`"enabled"` 或 `"disabled"`。
-    </ParamField>
-  </Expandable>
-</ParamField>
-
-<ParamField body="cookies" type="array">
-  在导航前注入浏览器上下文的 Cookie 列表。每个 Cookie 对象需要 `name`、`value` 和 `domain`。
-
-  <Expandable title="cookie 字段">
-    <ParamField body="name" type="string" required>
-      Cookie 名称。
-    </ParamField>
-
-    <ParamField body="value" type="string" required>
-      Cookie 值。
-    </ParamField>
-
-    <ParamField body="domain" type="string" required>
-      目标域名，如 `.example.com`。
-    </ParamField>
-
-    <ParamField body="path" type="string">
-      Cookie 路径。默认值为 `/`。
-    </ParamField>
-
-    <ParamField body="secure" type="boolean">
-      是否仅通过 HTTPS 发送 Cookie。
-    </ParamField>
-
-    <ParamField body="httpOnly" type="boolean">
-      是否禁止客户端 JavaScript 访问 Cookie。
-    </ParamField>
-
-    <ParamField body="sameSite" type="string">
-      SameSite 属性。
-    </ParamField>
-
-    <ParamField body="session" type="boolean">
-      设置为 `true` 表示会话 Cookie。
-    </ParamField>
-
-    <ParamField body="expirationDate" type="number">
-      Unix 过期时间戳，单位为秒。也接受 `expires` 或 `expiry`。
-    </ParamField>
-  </Expandable>
-</ParamField>
-
-## 响应
-
-<ResponseField name="title" type="string">
-  从页面提取的文章标题。
-</ResponseField>
-
-<ResponseField name="byline" type="string">
-  作者名称或署名（如果存在）。
-</ResponseField>
-
-<ResponseField name="excerpt" type="string">
-  文章的简短摘要或描述。
-</ResponseField>
-
-<ResponseField name="siteName" type="string">
-  网站名称（如果可用）。
-</ResponseField>
-
-<ResponseField name="lang" type="string">
-  文章的语言代码，例如 `"en"`。
-</ResponseField>
-
-<ResponseField name="dir" type="string">
-  文本方向，例如 `"ltr"` 或 `"rtl"`。如果未检测到则为 `null`。
-</ResponseField>
-
-<ResponseField name="content" type="string">
-  文章正文的清理后 HTML。
-</ResponseField>
-
-<ResponseField name="textContent" type="string">
-  文章正文的纯文本版本，空白字符已规范化。
-</ResponseField>
-
-<ResponseField name="length" type="number">
-  `textContent` 的字符数。
-</ResponseField>
-
-<ResponseField name="publishedTime" type="string">
-  ISO 8601 发布日期时间戳，如果未找到则为 `null`。
-</ResponseField>
-
-| Code | Meaning |
-| --- | --- |
-| `200` | 成功。根据 contentMode 返回 text/html、text/markdown 或 application/json。 |
-| `400` | JSON、URL、contentMode、Cookie、代理、区域或 User-Agent 参数无效。请求体超过 1 MiB。 |
-| `401` | `x-api-key` 缺失或无效。 |
-| `402` | 余额不足。返回 `INSUFFICIENT_CREDITS`、`balance` 和 `requiredCredits`。 |
-| `422` | 未找到选择器（`CONTENT_SELECTOR_NOT_FOUND`）或缺少可读内容（`READABILITY_CONTENT_NOT_FOUND`）。 |
-| `429` | 任务请求频率受限。 |
-| `502` | 代理不可达或目标 HTTP 失败。 |
-| `503` | 队列、Worker、管理代理或 User-Agent 资源不可用。 |
-| `504` | 任务、导航或代理连接超时。 |
-| `500` | 未分类的任务执行失败。 |
-
-<Note>
-  一次请求验证后会消耗 1 积分，在任务入队之前扣除。请求体限制为 1 MiB。
-</Note>
-
-## 更多示例
-
-<CodeGroup>
-
-```bash cURL
-curl -sS -X POST "https://api.adscrawl.net/html" \
-  -H "content-type: application/json" \
-  -H "x-api-key: YOUR_API_KEY" \
-  -d '{
-    "url": "https://example.com",
-    "contentMode": "html",
-    "selector": "main",
-    "waitUntil": "domcontentloaded",
-    "countryCode": "US"
-  }'
+```json
+{
+  "markdown": "# Example Domain",
+  "json": { "title": "Example Domain" },
+  "screenshot": "https://static.adscrawl.net/production/page-screenshots/9fca37dd-08a0-5f31-9c95-e32fc935af80.png"
+}
 ```
 
-```javascript JavaScript
-const response = await fetch("https://api.adscrawl.net/html", {
-  method: "POST",
+任何持有 screenshot 链接的人均可 GET 下载图片。JSON 响应体最大 8 MiB，PNG 另有 8 MiB 限制。所有选定格式均成功才返回结果，任一格式失败会使整个请求失败。
+
+### 自定义 JSON 提取
+
+在 formats 中提供最多一个 `{ "type": "json" }` 配置对象。prompt 可选，最长 10,000 字符；schema 可选，最大 64 KiB，根类型必须允许对象，引用只支持无环的本地 JSON Pointer。提取输入为采集内容或 selector 匹配区域，最多 256 KiB。
+
+```json
+{
+  "url": "https://example.com/",
+  "formats": ["markdown", {
+    "type": "json",
+    "prompt": "Extract the page title",
+    "schema": {
+      "type": "object",
+      "properties": { "title": { "type": "string" } },
+      "required": ["title"],
+      "additionalProperties": false
+    }
+  }, "screenshot"]
+}
+```
+
+## 快照
+
+符合条件的公开页面可复用共享 HTML 快照，再按当前请求格式处理。Cookie、自定义代理等个性化设置会跳过共享快照；含截图请求会打开浏览器，并从同一页面生成各格式。仅内容请求在新采集时也可能直接通过 HTTP 获取，waitUntil 仅在使用浏览器时生效。
+
+maxAge 的单位是毫秒，例如 3600000 表示一小时。快照响应可包含 X-HTML-Snapshot-Count、X-HTML-Snapshot-Id、X-HTML-Snapshot-Captured-At；X-Trace-Id 用于排查请求。
+
+## 示例
+
+运行前在服务端设置 ADSCRAWL_API_KEY。
+
+### cURL：HTML
+
+```bash
+curl --fail-with-body --silent --show-error --max-time 160 \
+  --request POST 'https://api.adscrawl.net/html' \
+  --header "x-api-key: ${ADSCRAWL_API_KEY}" \
+  --header 'Content-Type: application/json' \
+  --data '{"url":"https://example.com/","contentMode":"html"}'
+```
+
+### Node.js：Markdown、JSON 与截图
+
+```javascript
+const response = await fetch('https://api.adscrawl.net/html', {
+  method: 'POST',
   headers: {
-    "content-type": "application/json",
-    "x-api-key": "YOUR_API_KEY",
+    'x-api-key': process.env.ADSCRAWL_API_KEY,
+    'Content-Type': 'application/json',
   },
   body: JSON.stringify({
-    url: "https://example.com",
-    contentMode: "html",
-    selector: "main",
-    waitUntil: "domcontentloaded",
-    countryCode: "US",
+    url: 'https://example.com/',
+    formats: [
+      'markdown',
+      {
+        type: 'json',
+        prompt: 'Extract the page title',
+        schema: {
+          type: 'object',
+          properties: { title: { type: 'string' } },
+          required: ['title'],
+          additionalProperties: false,
+        },
+      },
+      'screenshot',
+    ],
   }),
-});
-
-const html = await response.text();
-console.log(html);
-```
-
-```python Python
-import httpx
-
-response = httpx.post(
-    "https://api.adscrawl.net/html",
-    headers={
-        "content-type": "application/json",
-        "x-api-key": "YOUR_API_KEY",
-    },
-    json={
-        "url": "https://example.com",
-        "contentMode": "html",
-        "selector": "main",
-        "waitUntil": "domcontentloaded",
-        "countryCode": "US",
-    },
-)
-
-response.raise_for_status()
-print(response.text)
-```
-
-</CodeGroup>
-
-<RequestExample>
-
-```bash cURL
-curl -sS -X POST "https://api.adscrawl.net/html" \
-  -H "content-type: application/json" \
-  -H "x-api-key: YOUR_API_KEY" \
-  -d '{
-    "url": "https://example.com/article",
-    "contentMode": "json",
-    "waitUntil": "domcontentloaded",
-    "viewport": { "width": 1280, "height": 720 },
-    "locale": "en-US",
-    "countryCode": "GLOBAL",
-    "userAgentMode": "random",
-    "userAgentOs": "windows"
-  }'
-```
-
-```javascript JavaScript
-const response = await fetch("https://api.adscrawl.net/html", {
-  method: "POST",
-  headers: {
-    "content-type": "application/json",
-    "x-api-key": "YOUR_API_KEY",
-  },
-  body: JSON.stringify({
-    url: "https://example.com/article",
-    contentMode: "json",
-    waitUntil: "domcontentloaded",
-    viewport: { width: 1280, height: 720 },
-    locale: "en-US",
-    countryCode: "GLOBAL",
-    userAgentMode: "random",
-    userAgentOs: "windows",
-  }),
-});
+  signal: AbortSignal.timeout(160000),
+})
 
 if (!response.ok) {
-  const err = await response.json();
-  throw new Error(`${response.status} ${err.code}: ${err.error}`);
+  throw new Error('HTTP ' + response.status + ' ' + await response.text())
 }
 
-const article = await response.json();
-console.log(article.title, article.byline);
+const result = await response.json()
+console.log(result.markdown)
+console.log(result.json.title)
+console.log(result.screenshot)
 ```
 
-```python Python
-import httpx, json
+### Python：Markdown
 
-response = httpx.post(
+```python
+import json
+import os
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+request = Request(
     "https://api.adscrawl.net/html",
+    data=json.dumps({
+        "url": "https://example.com/",
+        "contentMode": "markdown",
+        "extractionMode": "page",
+    }).encode("utf-8"),
     headers={
-        "content-type": "application/json",
-        "x-api-key": "YOUR_API_KEY",
+        "x-api-key": os.environ["ADSCRAWL_API_KEY"],
+        "Content-Type": "application/json",
     },
-    json={
-        "url": "https://example.com/article",
-        "contentMode": "json",
-        "waitUntil": "domcontentloaded",
-        "viewport": {"width": 1280, "height": 720},
-        "locale": "en-US",
-        "countryCode": "GLOBAL",
-        "userAgentMode": "random",
-        "userAgentOs": "windows",
-    },
+    method="POST",
 )
 
-response.raise_for_status()
-article = response.json()
-print(article["title"], article["byline"])
+try:
+    with urlopen(request, timeout=160) as response:
+        print(response.read().decode("utf-8"))
+except HTTPError as error:
+    raise SystemExit(f"HTTP {error.code} {error.read().decode('utf-8', errors='replace')}") from error
 ```
 
-</RequestExample>
+## 计费与错误
 
-<ResponseExample>
+HTML、Markdown、截图单独或组合为每请求 1 credit；任何 JSON 提取（contentMode 或 formats）为每请求 5 credits，仅计一次。快照命中按选定格式收费；请求校验接受后、入队前扣费，执行失败仍收采集费用；验证码费用另计。
 
-```json 200 JSON (contentMode: json)
-{
-  "title": "Example Article",
-  "byline": "OpenAI",
-  "excerpt": "A concise article summary.",
-  "siteName": "Example",
-  "lang": "en",
-  "dir": null,
-  "content": "<div><p>Readable body...</p></div>",
-  "textContent": "Readable body...",
-  "length": 2487,
-  "publishedTime": null
-}
-```
+| HTTP | 错误码与含义 |
+| --- | --- |
+| 400 | INVALID_FORMATS：格式或 JSON 配置非法，或同时提供 formats/contentMode；INVALID_PAYLOAD、INVALID_URL、URL_HOST_NOT_ALLOWED、URL_PORT_NOT_ALLOWED、COUNTRY_PROXY_CONFLICT。 |
+| 401 / 402 | API Key 无效，或 INSUFFICIENT_CREDITS。 |
+| 422 | CONTENT_SELECTOR_NOT_FOUND、READABILITY_CONTENT_NOT_FOUND。 |
+| 429 | 频率超限，按 Retry-After 等待。 |
+| 502 | JSON_EXTRACTION_INVALID、TASK_RESULT_TOO_LARGE、TARGET_HTTP_ERROR（可含 upstreamStatus）、PROXY_UNREACHABLE。 |
+| 503 | JSON_EXTRACTION_UNAVAILABLE、SCREENSHOT_UPLOAD_UNAVAILABLE、QUEUE_FULL、QUEUE_WAIT_TIMEOUT。 |
+| 504 | JSON_EXTRACTION_TIMEOUT、TASK_TIMEOUT、NAVIGATION_TIMEOUT、PROXY_CONNECTION_TIMEOUT。 |
 
-```markdown 200 Markdown (contentMode: markdown)
-# Example Article
-
-Readable body...
-
-- key point one
-- key point two
-```
-
-```json 402 Insufficient credits
-{
-  "error": "Insufficient credits",
-  "code": "INSUFFICIENT_CREDITS",
-  "balance": 0,
-  "requiredCredits": 1
-}
-```
-
-```json 422 Readability not found
-{
-  "error": "Readable article content was not found",
-  "code": "READABILITY_CONTENT_NOT_FOUND"
-}
-```
-
-```json 400 Bad country code
-{
-  "error": "countryCode is not supported",
-  "code": "INVALID_COUNTRY_CODE"
-}
-```
-
-```json 503 Proxy unavailable
-{
-  "error": "Dynamic country/region routing is unavailable",
-  "code": "DYNAMIC_PROXY_NOT_CONFIGURED"
-}
-```
-
-</ResponseExample>
+JSON 不满足 schema 时可返回 502 JSON_EXTRACTION_INVALID。

@@ -4,98 +4,32 @@ sidebarTitle: "Cloud Browser Sessions"
 description: "Create persistent cloud browser profiles with saved cookies and fingerprints, launch them on demand, and view them live in the interactive browser."
 ---
 
-Cloud browsers give you a persistent profile — stored cookies, a consistent fingerprint, and saved proxy preferences — that you can launch repeatedly without reconfiguring from scratch each time. Every start resumes exactly where you left off: the browser opens with your injected cookies already set and your fingerprint already applied.
+Cloud browsers give you a persistent profile — stored cookies, a consistent fingerprint, and saved proxy preferences — that you can launch repeatedly without reconfiguring from scratch each time. Each start restores the saved cookies and fingerprint; the target website still controls login expiration and session validity.
 
-## Launch a cloud browser
+## Start a saved cloud browser
 
-<Tabs>
-  <Tab title="Quick Launch">
-    `POST /cloud-browsers/launch` creates a profile and waits until the browser is running before returning. Use this when you want a single request that gives you a ready-to-use `connectUrl`.
+Create the profile once, then start it by ID. Start uses the saved settings; it does not accept proxy or cookie overrides. The former `POST /cloud-browsers/launch` endpoint returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`.
 
-    ```bash
-    curl --fail-with-body -sS --max-time 200 \
-      -X POST 'https://api.adscrawl.net/cloud-browsers/launch' \
-      -H 'x-api-key: YOUR_API_KEY' \
-      -H 'content-type: application/json' \
-      -d '{
-        "proxy": {
-          "server": "http://proxy.example.com:8080",
-          "username": "user",
-          "password": "pass"
-        },
-        "tabs": ["https://example.com"],
-        "cookies": [{
-          "name": "session",
-          "value": "abc123",
-          "domain": "example.com",
-          "path": "/"
-        }]
-      }'
-    ```
+```bash
+# Requires curl and jq. Set ADSCRAWL_API_KEY in your server environment.
+created=$(curl --fail-with-body -sS --max-time 30 \
+  -X POST 'https://api.adscrawl.net/cloud-browsers' \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H 'content-type: application/json' \
+  --data '{"remark":"work profile","browserSettings":{"countryCode":"GLOBAL"}}')
+BROWSER_ID=$(printf '%s' "$created" | jq -er '.id')
+started=$(curl --fail-with-body -sS --max-time 200 \
+  -X POST "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
+  -H "x-api-key: $ADSCRAWL_API_KEY" \
+  -H 'content-type: application/json' --data '{}')
+VIEWER_URL=$(printf '%s' "$started" | jq -er '.runtime.connectUrl')
+CDP_URL=$(printf '%s' "$started" | jq -r '.runtime.cdpBaseUrl // empty')
+# Open VIEWER_URL while signed in as the owner. Keep CDP_URL private.
+```
 
-    A successful `201` response includes a `connectUrl` you can open directly:
+`includeCdp` defaults to `true`. Connect your CDP client to `runtime.cdpBaseUrl`, and use `runtime.connectUrl` for the interactive viewer. If the CDP URL is null, inspect `cdpErrorCode` and request the [CDP endpoint](/api-reference/cloud-browsers-cdp-endpoint); the browser may already be running. Query the profile after a start timeout before retrying.
 
-    ```json
-    {
-      "ok": true,
-      "id": "<browser-id>",
-      "source": "launch",
-      "deleteOnStop": false,
-      "runtime": {
-        "runtimeKind": "neko",
-        "status": "running",
-        "sessionId": "<session-id>",
-        "expiresAt": "2026-09-07T09:00:00.000Z",
-        "connectUrl": "https://api.adscrawl.net/cloud-browser-runtime/<session-id>/?usr=adscrawl&pwd=adscrawl"
-      }
-    }
-    ```
-
-    <Warning>
-      Each call to `/cloud-browsers/launch` creates a **new** profile. If the request fails or the response is lost, inspect `GET /cloud-browsers` before retrying — never automatically repeat the launch POST.
-    </Warning>
-  </Tab>
-  <Tab title="Create then Start">
-    Use two separate requests when you want more control — for example, to save a profile now and start it later, or to verify the profile was created before spending a running slot.
-
-    **Step 1 — Create and save the profile:**
-
-    ```bash
-    curl --fail-with-body -sS \
-      -X POST 'https://api.adscrawl.net/cloud-browsers' \
-      -H 'x-api-key: YOUR_API_KEY' \
-      -H 'content-type: application/json' \
-      -d '{
-        "remark": "work profile",
-        "browserSettings": {
-          "viewport": { "width": 1440, "height": 900 }
-        }
-      }'
-    ```
-
-    Response: `{ "ok": true, "id": "<browser-id>" }`
-
-    **Step 2 — Start the profile (always send the proxy again):**
-
-    ```bash
-    curl --fail-with-body -sS --max-time 65 \
-      -X POST 'https://api.adscrawl.net/cloud-browsers/<browser-id>/start' \
-      -H 'x-api-key: YOUR_API_KEY' \
-      -H 'content-type: application/json' \
-      -d '{
-        "proxy": {
-          "server": "http://proxy.example.com:8080",
-          "username": "user",
-          "password": "pass"
-        }
-      }'
-    ```
-
-    <Note>
-      Every API key start request must include an explicit `proxy` object, even if the profile already has a saved proxy. The saved `browserSettings.proxy` does not substitute for it.
-    </Note>
-  </Tab>
-</Tabs>
+The start response omits `expiresAt`; query the profile for runtime and idle deadlines. Profile operations require an account API key; external CDP requires an active paid plan.
 
 ## Open the interactive browser viewer
 
@@ -151,13 +85,13 @@ curl -sS 'https://api.adscrawl.net/cloud-browsers?page=1&pageSize=10' \
 | `runningCount` | Sessions currently in `starting`, `running`, or `stopping` state |
 
 <Note>
-  If you exceed `runningLimit`, the start or launch request returns `409 CLOUD_BROWSER_CONCURRENCY_LIMIT`. Stop an active session to free a slot before retrying. This is distinct from `409 Cloud Browser limit reached`, which means your saved-profile allowance is full.
+  If you exceed `runningLimit`, the start request returns `409 CLOUD_BROWSER_CONCURRENCY_LIMIT`. Stop an active session to free a slot before retrying. This is distinct from `409 Cloud Browser limit reached`, which means your saved-profile allowance is full.
 </Note>
 
 ## Profile retention and reuse
 
 <Tip>
-  `deleteOnStop` defaults to `false`, so your profile — including saved cookies and tab snapshots — is retained after every stop. You can restart the same profile as many times as you like, or query it while stopped, without losing your accumulated session state.
+  Your saved profile and settings are retained after stop. You can restart the same profile as many times as you like, or query it while stopped, without losing your accumulated session state.
 </Tip>
 
 Profiles are only removed when you call `DELETE /cloud-browsers/:id` explicitly. A stopped profile still counts toward your saved-profile `limit` but does not consume any running slot.
@@ -169,7 +103,7 @@ Profiles are only removed when you call `DELETE /cloud-browsers/:id` explicitly.
     The browser is initialising. The running slot is reserved. Do not attempt another start on this profile; wait for `running` or handle the error.
   </ResponseField>
   <ResponseField name="running" type="status">
-    The browser is live. `connectUrl` is present in the runtime object. Billing is active.
+    The browser is live. `connectUrl` is available when the viewer can be opened. Billing is active.
   </ResponseField>
   <ResponseField name="stopping" type="status">
     A stop has been requested but is not yet confirmed. The running slot is still reserved. Poll until `stopped`.
@@ -178,3 +112,11 @@ Profiles are only removed when you call `DELETE /cloud-browsers/:id` explicitly.
     The session has ended. The running slot is released. The saved profile and its cookies are retained.
   </ResponseField>
 </Accordion>
+
+## CDP and files
+
+Start defaults to includeCdp: true and returns the signed WebSocket URL in runtime.cdpBaseUrl. If null, check the top-level cdpErrorCode and call [Get CDP endpoint](/api-reference/cloud-browsers-cdp-endpoint). Start omits expiresAt; query profile details for deadlines.
+
+Persistent browsers support Playwright, Puppeteer or raw CDP, with up to four connections per session. [File transfers](/guides/cloud-browser-cdp-files) use a per-connection lease. Closing the viewer or disconnecting CDP does not stop the browser; call stop and confirm stopped when finished.
+
+Update the profile with `PATCH /cloud-browsers/{id}`; changes apply on the next start. `browserSettings` replaces the settings object, except omitted `cookies` are retained and `cookies: []` clears them. With no proxy or region, the profile uses GLOBAL. Billing ends when stop is first accepted; the running slot is released when stopped is confirmed.

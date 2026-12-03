@@ -1,0 +1,233 @@
+---
+title: "Upload and download files over cloud browser CDP"
+sidebarTitle: "CDP files"
+description: "Stage local uploads with a per-connection file lease, bind file IDs through CDP, and retrieve completed downloads from a running cloud browser session."
+---
+
+When you control a cloud browser over CDP, the browser runs on AdsCrawl infrastructure, not on your machine. Local file paths in `DOM.setFileInputFiles` and the browser's download folder are therefore not reachable from your client. The file API bridges that gap:
+
+- **Upload**: send file bytes to the API, get back a `fileId`, then attach it to an `<input type="file">` with `DOM.setFileInputFiles`.
+- **Download**: let the page download normally, then list and fetch the finished files through the API.
+
+Files never pass through page JavaScript, IndexedDB, or data URLs. Uploaded files are bound to the CDP connection that staged them.
+
+<Note>
+External CDP access requires an active paid plan. File operations are covered by the running cloud browser's normal billing; they do not consume extra credits.
+</Note>
+
+## How it works
+
+1. Get a CDP WebSocket URL for a running cloud browser session.
+2. Connect to it and request a **file lease** on the root connection.
+3. Call the file API with your API key, the CDP token, and the lease.
+4. Attach uploads to file inputs, or list and fetch downloads.
+
+The lease identifies one WebSocket connection. Each new connection, including a reconnect to the same URL, gets a new lease.
+
+## Step 1: Get the CDP endpoint
+
+Start the cloud browser first (see [Create and Manage Persistent Cloud Browser Sessions](/guides/cloud-browser-sessions)), then request the endpoint for its running session:
+
+```bash
+curl --fail-with-body -sS \
+  'https://api.adscrawl.net/cloud-browsers/<browser-id>/sessions/<session-id>/cdp-endpoint' \
+  -H 'x-api-key: YOUR_API_KEY'
+```
+
+```json
+{
+  "ok": true,
+  "webSocketDebuggerUrl": "wss://api.adscrawl.net/cloud-browser-runtime/<session-id>/cdp/devtools/browser/<id>?cdpToken=<cdp-token>"
+}
+```
+
+The value of the `cdpToken` query parameter is your **CDP token**. You send it again in the `X-Cloud-CDP-Token` header of every file request.
+
+<Warning>
+Anyone holding the full `webSocketDebuggerUrl` can control the session. Do not log it or share it. Request a new URL after the browser restarts or the session changes.
+</Warning>
+
+## Step 2: Request a file lease
+
+Open the WebSocket and send `AdsCrawl.getFileLease` on the **root connection** (no `sessionId`):
+
+```json
+{ "id": 1, "method": "AdsCrawl.getFileLease", "params": {} }
+```
+
+```json
+{
+  "id": 1,
+  "result": {
+    "connectionId": "3f0c9a7e1b2d4c5e8f6a7b8c9d0e1f2a",
+    "leaseId": "9a8b7c6d5e4f30211f2e3d4c5b6a7980"
+  }
+}
+```
+
+Both values are 32-character lowercase hex strings. Keep the WebSocket open for as long as you need the files: closing it ends the lease and deletes every file uploaded through it.
+
+<Tip>
+Upload binding needs `DOM.setFileInputFiles` on the same connection that holds the lease. Use a raw CDP WebSocket client for uploads. Playwright and Puppeteer attach their own sessions and do not expose the root connection for this command.
+</Tip>
+
+## Step 3: Authenticate file requests
+
+Every file request uses the path prefix `/cloud-browsers/<browser-id>/sessions/<session-id>` and these headers:
+
+| Header | Value |
+| - | - |
+| `x-api-key` | Your account API key (a signed-in session cookie or Bearer JWT also works) |
+| `X-Cloud-CDP-Token` | The raw `cdpToken` from the WebSocket URL |
+| `X-Cloud-CDP-Connection` | `connectionId` from the lease |
+| `X-Cloud-CDP-Lease` | `leaseId` from the lease |
+
+Each request rechecks your plan, ownership of the browser and session, the running state, the token, and the lease.
+
+## Upload a file
+
+Send the raw bytes with an exact `Content-Length` and a percent-encoded UTF-8 file name:
+
+```bash
+curl --fail-with-body -sS \
+  -X POST 'https://api.adscrawl.net/cloud-browsers/<browser-id>/sessions/<session-id>/files' \
+  -H 'x-api-key: YOUR_API_KEY' \
+  -H 'X-Cloud-CDP-Token: <cdp-token>' \
+  -H 'X-Cloud-CDP-Connection: <connection-id>' \
+  -H 'X-Cloud-CDP-Lease: <lease-id>' \
+  -H 'Content-Type: application/octet-stream' \
+  -H 'X-Cloud-File-Name: report%20Q3.pdf' \
+  --data-binary @report.pdf
+```
+
+```json
+{ "fileId": "<opaque-file-id>", "name": "report Q3.pdf", "size": 48213 }
+```
+
+`name` is the name the browser will see. If the same name was already uploaded, it may be renamed, for example `report Q3 (1).pdf`.
+
+File name rules, after decoding:
+
+- 1 to 240 bytes of valid UTF-8
+- No leading or trailing whitespace
+- No path separators, control characters, `.` or `..`
+
+To upload an empty file, send `Content-Length: 0`.
+
+<Warning>
+If you receive `502 CLOUD_CDP_UPLOAD_UNCONFIRMED`, the upload may have succeeded and counted toward your quota. Do not retry automatically. Close the WebSocket to discard all files from that connection, reconnect, get a new lease, and upload again.
+</Warning>
+
+### Attach the file to an input
+
+On a page session of the **same connection**, call `DOM.setFileInputFiles` with the input's `backendNodeId`, the current document's `loaderId`, and exactly one `fileId`:
+
+```json
+{
+  "id": 12,
+  "sessionId": "<page-session-id>",
+  "method": "DOM.setFileInputFiles",
+  "params": {
+    "backendNodeId": 42,
+    "loaderId": "<loader-id>",
+    "files": ["<file-id>"]
+  }
+}
+```
+
+- `loaderId` is required. `Page.navigate` returns it, and `Page.getFrameTree` reports it for each frame.
+- For an input inside an iframe, also pass that frame's `frameId`.
+- `files` must contain exactly one `fileId`. An empty array or more than one entry returns CDP error `-32000`.
+- If the page navigated after you read `loaderId`, read it again before binding.
+
+The page then receives a normal `File` object with the original name, size, and bytes.
+
+## Download files
+
+### Allow downloads
+
+On the root connection, enable downloads:
+
+```json
+{ "id": 20, "method": "Browser.setDownloadBehavior", "params": { "behavior": "allow", "eventsEnabled": true } }
+```
+
+Downloads are always written to an isolated folder for this browser; any `downloadPath` you pass is replaced. Playwright's default `connectOverCDP` setup works without changes. Fetch files through the API below rather than `download.saveAs()`, because the file lives on the cloud browser, not on your machine.
+
+### List downloads
+
+```bash
+curl --fail-with-body -sS \
+  'https://api.adscrawl.net/cloud-browsers/<browser-id>/sessions/<session-id>/downloads' \
+  -H 'x-api-key: YOUR_API_KEY' \
+  -H 'X-Cloud-CDP-Token: <cdp-token>' \
+  -H 'X-Cloud-CDP-Connection: <connection-id>' \
+  -H 'X-Cloud-CDP-Lease: <lease-id>'
+```
+
+```json
+{
+  "downloads": [
+    { "id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "name": "export.csv", "size": 8192, "status": "completed" }
+  ]
+}
+```
+
+`status` is `inProgress`, `completed`, or `canceled`. The list returns at most 100 entries. Poll until your file is `completed`.
+
+### Fetch a download
+
+```bash
+curl --fail-with-body -sS -OJ \
+  'https://api.adscrawl.net/cloud-browsers/<browser-id>/sessions/<session-id>/downloads/<download-id>/content' \
+  -H 'x-api-key: YOUR_API_KEY' \
+  -H 'X-Cloud-CDP-Token: <cdp-token>' \
+  -H 'X-Cloud-CDP-Connection: <connection-id>' \
+  -H 'X-Cloud-CDP-Lease: <lease-id>'
+```
+
+The response is the file as a binary attachment; the file name is in `Content-Disposition`. Only `completed` downloads can be fetched.
+
+## Limits
+
+| Limit | Value |
+| - | - |
+| Size per uploaded file | 32 MiB |
+| Uploads per session | 20 files and 128 MiB total, including uploads in progress. Shared with uploads from the interactive viewer. |
+| Download storage per browser | 128 MiB |
+| Size per fetched download | 128 MiB |
+| Duration per file request | 60 seconds |
+| CDP connections per session | 4 (more returns `429 CLOUD_CDP_CONNECTION_LIMIT`) |
+| Downloads per list response | 100 |
+
+## Lifecycle
+
+- **Uploads** belong to the connection that staged them. Closing the WebSocket deletes them and invalidates the lease.
+- **Downloads** stay in the browser's download folder while the browser runs, and you can fetch them from any connection with a valid lease. They are removed when the session stops or the browser restarts.
+- **Browser restart or session change**: all CDP connections are closed. Request a new endpoint URL and a new lease.
+
+## Errors
+
+| HTTP status | Meaning | What to do |
+| - | - | - |
+| `400` | Invalid request, file name, or download ID | Fix the request |
+| `401` | Invalid API key, CDP token, or lease format | Check the headers |
+| `402` | `PAID_PLAN_REQUIRED` | Upgrade your plan |
+| `403` | Request origin rejected | Call from your backend |
+| `404` | Browser, session, or file not found, or not yours | Check the IDs |
+| `409` | The browser is not running, or it restarted | Get a new endpoint and reconnect |
+| `410` | `File connection expired`: the WebSocket closed or the lease no longer matches | Reconnect and call `AdsCrawl.getFileLease` again |
+| `413` | File size or session quota exceeded | Upload smaller or fewer files |
+| `502` | `CLOUD_CDP_UPLOAD_UNCONFIRMED`: upload result unknown | Close the WebSocket, reconnect, upload again. Do not retry automatically |
+| `503` | `CLOUD_CDP_FILES_UNSUPPORTED`: no active file connection, or the browser does not support file transfer | Reconnect and request a new lease. If it persists after reconnecting, file transfer is unavailable for this browser |
+| `503` | `CLOUD_CDP_UNSUPPORTED` or `Cloud browser runtime is unavailable` | Retry later |
+| `504` | `CLOUD_CDP_FILES_PROBE_TIMEOUT` | Retry the request |
+
+`DOM.setFileInputFiles` errors come back on the WebSocket as CDP errors. An empty or multi-entry `files` array returns `-32000`. A stale `loaderId`, a wrong frame, or a `fileId` from another connection is also rejected.
+
+<Tip>
+Treat `410` and `503 CLOUD_CDP_FILES_UNSUPPORTED` the same way: reconnect, request a new lease, and retry once. Only a `503` that persists after reconnecting means the browser cannot transfer files.
+</Tip>
+
+
+Always stop the browser when your task ends. Closing the WebSocket only ends its file lease; it does not end runtime billing.

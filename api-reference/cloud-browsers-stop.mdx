@@ -44,7 +44,7 @@ Stop a running cloud browser to end billing and free up your concurrent running 
 | 500 | A failed or timed-out stop is **not** a confirmed stop. The browser may still be in `stopping` state and continue to reserve the running slot. Inspect the profile with `GET /cloud-browsers/{id}` and retry stop after the service recovers. |
 
 <Warning>
-  **Closing the viewer tab does not stop the browser.** Always call `POST /cloud-browsers/{id}/stop` to end the session and stop billing. Billing continues at 1 credit per minute until a confirmed stop.
+  **Closing the viewer tab does not stop the browser.** Always call `POST /cloud-browsers/{id}/stop` to end the session and stop billing. Billing is 1 credit per started minute and ends when stop is first accepted; the running slot stays reserved until stopped is confirmed.
 </Warning>
 
 <Info>
@@ -107,3 +107,5 @@ curl --fail-with-body --silent --show-error --max-time 65 \
 ```
 
 </ResponseExample>
+
+Billing is 1 credit per started minute from browser readiness until the first accepted stop. Billing ends on stop acceptance; the running slot is released only when stopped is confirmed. HTTP 202 means another stop is in progress: poll the profile. For 409 CDP_SESSION_STARTING, wait then stop again. For 409 CLOUD_BROWSER_SESSION_RECOVERY_REQUIRED, contact support with the profile ID and traceId. A 503 / 500 means shutdown was not confirmed and the slot stays reserved; check state and retry stop later.

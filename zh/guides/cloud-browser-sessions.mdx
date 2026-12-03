@@ -38,7 +38,7 @@ printf 'Saved profile: %s\n' "$BROWSER_ID"
 if ! curl --fail-with-body -sS --max-time 200 \
   "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/start" \
   -H "x-api-key: $ADSCRAWL_API_KEY" \
-  -H "content-type: application/json" --data '{}'; then
+  -H "content-type: application/json" --data '{"includeCdp":false}'; then
   printf 'Start unconfirmed. Query profile %s before retrying.\n' "$BROWSER_ID" >&2
   exit 1
 fi
@@ -71,3 +71,11 @@ fi
 ```
 
 超时不能证明浏览器已停止；重试前先查询同一配置。stopping 仍占并发名额。更新会替换提交的 browserSettings 对象或 accounts 列表；删除会永久移除已停止配置。
+
+## CDP 与文件
+
+启动默认 includeCdp: true，runtime.cdpBaseUrl 返回签名 WebSocket 地址。地址为 null 时检查顶层 cdpErrorCode，再调用[获取 CDP 地址](/zh/api-reference/cloud-browsers-cdp-endpoint)。启动响应不含 expiresAt，期限请查询配置详情。
+
+持久浏览器支持 Playwright、Puppeteer 或原始 CDP，每会话最多 4 个连接。[文件传输](/zh/guides/cloud-browser-cdp-files)使用连接级租约。关闭查看器或断开 CDP 不会停止浏览器，结束后须调用 stop 并确认 stopped。
+
+更新配置使用 `PATCH /cloud-browsers/{id}`，下一次启动生效。`browserSettings` 整体替换，但省略 `cookies` 会保留已有 Cookie，`cookies: []` 会清空。没有指定代理或地区时使用 GLOBAL。计费在首次接受 stop 时结束，运行名额在确认 stopped 后释放。

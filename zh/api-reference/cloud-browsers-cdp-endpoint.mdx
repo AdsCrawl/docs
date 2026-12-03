@@ -1,0 +1,38 @@
+---
+title: "获取云浏览器 CDP 地址"
+sidebarTitle: "CDP 地址"
+description: "获取运行中持久云浏览器的签名 WebSocket 地址，连接 Playwright、Puppeteer 或原始 CDP，了解认证、连接数量与重新连接规则。"
+api: "GET /cloud-browsers/{id}/sessions/{sessionId}/cdp-endpoint"
+playground: "interactive"
+---
+
+AdsCrawl 可为运行中的云浏览器签发 CDP WebSocket 地址。启动接口默认尝试在 runtime.cdpBaseUrl 返回地址；未返回时、浏览器重启或会话变化后，可调用本接口获取新地址。需要有效付费套餐，签发地址本身免费。
+
+<ParamField path="id" type="string" required>持久配置 UUID。</ParamField>
+<ParamField path="sessionId" type="string" required>当前运行会话 ID。</ParamField>
+
+支持 x-api-key、登录会话 Cookie 或 Authorization: Bearer 会话 JWT。WebSocket 通过 URL 中的 cdpToken 认证。
+
+```bash
+curl --fail-with-body -sS \
+  "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/sessions/$SESSION_ID/cdp-endpoint" \
+  -H "x-api-key: $ADSCRAWL_API_KEY"
+```
+
+```json
+{"ok":true,"webSocketDebuggerUrl":"wss://api.adscrawl.net/cloud-browser-runtime/<session-id>/cdp/devtools/browser/<id>?cdpToken=<cdp-token>"}
+```
+
+Playwright 使用 `chromium.connectOverCDP(webSocketDebuggerUrl)`，Puppeteer 使用 `puppeteer.connect({ browserWSEndpoint: webSocketDebuggerUrl })`。仅支持策略允许的 CDP 命令，其他命令返回 CDP 错误。
+
+每个会话最多 4 个 CDP 连接，超过返回 429 CLOUD_CDP_CONNECTION_LIMIT。同一浏览器实例运行时可复用 URL 重新连接；重启或切换会话后需重新获取。完整 URL 可控制浏览器，请勿记录或分享。
+
+断开 CDP 不会停止运行或结束计费，使用结束后必须调用[停止接口](/zh/api-reference/cloud-browsers-stop)。上传和下载参阅[CDP 文件传输](/zh/guides/cloud-browser-cdp-files)。
+
+| HTTP | 含义 |
+| --- | --- |
+| 402 | PAID_PLAN_REQUIRED。 |
+| 404 | 浏览器或会话不存在。 |
+| 409 | RUNTIME_NOT_READY，会话未运行。 |
+| 503 | CLOUD_CDP_UNSUPPORTED，当前运行环境不支持外部 CDP，需在更新的运行环境重启。 |
+| 503 | Cloud browser runtime is unavailable，暂时不可用，稍后重试。 |
