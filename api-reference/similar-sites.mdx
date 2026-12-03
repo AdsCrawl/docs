@@ -7,55 +7,91 @@ keywords:
   - "competitor discovery API"
   - "POST /similar-sites"
 api: "POST https://api.adscrawl.net/similar-sites"
-playground: "simple"
+playground: "interactive"
 ---
 
-AdsCrawl Similar websites analyzes a website's business with AI, then searches the web for related businesses. Send a target URL to receive up to eight recommendations ranked by relevance, with the target website's details and a match score for each candidate.
+`POST https://api.adscrawl.net/similar-sites` finds websites similar to a target based on what the site offers. The endpoint waits for the search to complete, then returns details about the target and a list of candidates ranked by relevance.
 
 ## Authentication
 
-<ParamField header="x-api-key" type="string" required>
-  Your AdsCrawl API key. Keep it in your server-side application and send it in the request header.
+Call the API from your server. Send a valid AdsCrawl API key in the `x-api-key` header and set `Content-Type: application/json`.
+
+## Request parameters
+
+<ParamField body="url" type="string" required>
+  Public HTTP(S) URL or domain of the target website. HTTPS is used if the scheme is omitted. Only ports 80 and 443 are supported. The API starts at the site's root URL and drops any path, query string, or fragment from the input.
 </ParamField>
 
-Send the request body as JSON with `Content-Type: application/json`.
-
-## Request body
-
-<ParamField body="url" type="string">
-  The website to use as the starting point for discovery. The examples use `https://adspower.net/`.
+<ParamField body="limit" type="integer">
+  Maximum number of candidates to return. Accepts 1–20 and defaults to 10. The response can contain fewer candidates.
 </ParamField>
 
-<ParamField body="timeoutMs" type="number">
-  Request timeout in milliseconds. The console's integration example uses `45000` (45 seconds).
+<ParamField body="countryCode" type="string">
+  Search region for candidates. Accepts a supported two-letter country or region code such as `US` or `GB`, or `GLOBAL`. Values are case-insensitive. An omitted or empty value defaults to `GLOBAL`, which searches without restricting results to a single country.
 </ParamField>
 
-`45000` is an example setting, not a documented default or limit. Give your HTTP client more time than the requested capture timeout; the examples below allow 60 seconds.
+<ParamField body="timeoutMs" type="integer">
+  Total task timeout in milliseconds. Accepts 10,000–120,000 and defaults to 90,000. Queueing, page collection, search, and result processing share this budget. Allow extra time for the response to reach the HTTP client.
+</ParamField>
+
+The request body accepts these four fields.
 
 ## Request examples
 
-Set `ADSCRAWL_API_KEY` in your local shell or application environment before running an example. Replace the sample URL with the website you want to research.
+Set the `ADSCRAWL_API_KEY` environment variable on your server and replace the example domain with the website you want to research.
 
-<CodeGroup>
+### cURL
 
-```bash cURL
-curl --fail-with-body --max-time 60 \
+```bash
+curl --fail-with-body --max-time 130 --include \
   --request POST 'https://api.adscrawl.net/similar-sites' \
   --header "x-api-key: ${ADSCRAWL_API_KEY}" \
   --header 'Content-Type: application/json' \
-  --data '{"url":"https://adspower.net/","timeoutMs":45000}'
+  --data '{"url":"example.com","limit":15,"countryCode":"GLOBAL","timeoutMs":90000}'
 ```
 
-```python Python
+### Node.js
+
+```javascript
+const response = await fetch('https://api.adscrawl.net/similar-sites', {
+  method: 'POST',
+  headers: {
+    'x-api-key': process.env.ADSCRAWL_API_KEY,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    url: 'example.com',
+    limit: 15,
+    countryCode: 'GLOBAL',
+    timeoutMs: 90000,
+  }),
+  signal: AbortSignal.timeout(130000),
+})
+
+if (!response.ok) {
+  throw new Error('HTTP ' + response.status + ' ' + await response.text())
+}
+
+console.log(await response.json())
+console.log('Credits charged', response.headers.get('x-credits-charged'))
+console.log('Credits refunded', response.headers.get('x-credits-refunded'))
+```
+
+### Python
+
+```python
 import json
 import os
-import urllib.request
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
-request = urllib.request.Request(
+request = Request(
     "https://api.adscrawl.net/similar-sites",
     data=json.dumps({
-        "url": "https://adspower.net/",
-        "timeoutMs": 45000,
+        "url": "example.com",
+        "limit": 15,
+        "countryCode": "GLOBAL",
+        "timeoutMs": 90000,
     }).encode("utf-8"),
     headers={
         "x-api-key": os.environ["ADSCRAWL_API_KEY"],
@@ -63,49 +99,100 @@ request = urllib.request.Request(
     },
     method="POST",
 )
-with urllib.request.urlopen(request, timeout=60) as response:
-    print(json.loads(response.read()))
+
+try:
+    with urlopen(request, timeout=130) as response:
+        print(json.load(response))
+        print("Credits charged", response.headers.get("X-Credits-Charged"))
+        print("Credits refunded", response.headers.get("X-Credits-Refunded"))
+except HTTPError as error:
+    raise SystemExit(f"HTTP {error.code} {error.read().decode('utf-8')}") from error
 ```
 
-```javascript Node.js
-const response = await fetch("https://api.adscrawl.net/similar-sites", {
-  method: "POST",
-  headers: {
-    "x-api-key": process.env.ADSCRAWL_API_KEY,
-    "Content-Type": "application/json",
+## Successful response
+
+The endpoint returns HTTP `200 OK` with an `application/json` body. The following response uses illustrative data.
+
+```json
+{
+  "target": {
+    "url": "https://example.com/",
+    "metadata": {
+      "title": "Example",
+      "description": "Description of the target website",
+      "logo": null
+    },
+    "monthlyVisits": 350690
   },
-  body: JSON.stringify({
-    url: "https://adspower.net/",
-    timeoutMs: 45000,
-  }),
-  signal: AbortSignal.timeout(60000),
-});
-if (!response.ok) {
-  throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+  "candidates": [
+    {
+      "url": "https://example.org/",
+      "brandName": "Example Research",
+      "score": 82,
+      "metadata": {
+        "title": "Example Research",
+        "description": "Description of the candidate website",
+        "logo": "https://www.google.com/s2/favicons?domain=example.org&sz=64"
+      },
+      "monthlyVisits": null
+    }
+  ]
 }
-console.log(await response.json());
 ```
 
-</CodeGroup>
+| Field | Type | Description |
+| --- | --- | --- |
+| `target.url` | string | Final URL of the target website after collection. It may include the path reached after a redirect. |
+| `candidates` | array | Matching websites ranked by relevance, up to `limit`. Returns `[]` when no candidates qualify. |
+| `candidates[].url` | string | Candidate website URL, usually its root URL. URLs on `github.com`, `gitlab.com`, `google.com`, and their corresponding `www` hosts retain the original path, query string, and fragment. |
+| `candidates[].brandName` | string or null | Candidate's brand name. The field may be omitted if unavailable. |
+| `candidates[].score` | number | Relevance score from 0 to 100. |
+| `metadata.title`, `metadata.description`, `metadata.logo` | string or null | Page title, description, and icon URL, respectively. These fields are nested under `metadata` for both the target and each candidate. Missing values are `null`. |
+| `target.monthlyVisits`, `candidates[].monthlyVisits` | number or null | Estimated monthly visits for the website. |
 
-## Response fields
+### Response headers and caching
 
-The console's integration panel identifies these fields. Inspect the returned JSON before mapping it into your application's data model.
-
-| Field | Meaning |
+| Header | Description |
 | --- | --- |
-| `target.url` | Target website URL. |
-| `target.title` | Target website title. |
-| `target.description` | Target website description. |
-| `target.logo` | Logo information associated with the target website. |
-| `candidates[].url` | Recommended website URL. |
-| `candidates[].title` | Recommended website title. |
-| `candidates[].score` | Relevance match score, shown from 0 to 100. |
+| `X-Credits-Charged` | Credits charged for the completed similar websites request. |
+| `X-Credits-Refunded` | Difference refunded from the initial credit reservation. |
+| `X-Cache` | `HIT` indicates a cached result. `MISS` indicates that no cached result was used. |
+| `X-Trace-Id` | Request identifier for troubleshooting. |
 
-A match score helps you prioritize further research. It is not market share, a search ranking or proof that a website is a direct competitor. Recommendations are a shortlist, not a complete market inventory.
+Successful results with at least one candidate can be cached for 24 hours. `GLOBAL` and each specific region are cached separately. Cache hits are billed based on the number of candidates returned.
 
-## Repeat discovery over time
+## Credit billing
 
-Call this endpoint from your own scheduler and save each recommendation list. Review new domains, then collect selected public pages with a separate web scraping request to compare pricing, product updates or campaigns. Scheduling, snapshot comparison and alerts belong in your application; they are not fields returned by this discovery endpoint.
+- When the request is accepted, the API reserves `max(10, limit)` credits.
+- On success, the API charges `max(10, candidates.length)` credits and refunds the difference. A successful response with an empty candidate list costs 10 credits.
+- If the request fails, times out, or is canceled before billing is finalized, the full reservation for the similar websites request is refunded. Applicable CAPTCHA processing fees are settled separately.
 
-You can also explore a request in the [Similar websites console](https://app.adscrawl.net/dashboard/similar-sites/). Open **Integration details** for the request example and choose **Download JSON** to inspect an existing result.
+For a request with `limit: 15`, the API reserves 15 credits. If it returns one candidate, `X-Credits-Charged` is `10` and `X-Credits-Refunded` is `5`.
+
+## Common errors
+
+Use the HTTP status and the response's `code` to handle errors. Some errors also include `requiredCredits`, `balance`, `retryable`, or `upstreamStatus`.
+
+| HTTP status | Error code | Meaning |
+| --- | --- | --- |
+| `400` | `INVALID_REQUEST`, `INVALID_URL`, `INVALID_LIMIT`, `INVALID_TIMEOUT`, `INVALID_COUNTRY_CODE` | Invalid request field, target URL, candidate limit, timeout, or search region. |
+| `400` | `URL_HOST_NOT_ALLOWED`, `URL_PORT_NOT_ALLOWED` | The target host or port is restricted. |
+| `401` |  | The API key is missing or invalid. |
+| `402` | `INSUFFICIENT_CREDITS` | The account has insufficient credits. Make sure at least `max(10, limit)` credits are available before calling the endpoint. |
+| `403` | `BILLING_USER_REQUIRED` | The API key is not associated with a billable account. |
+| `422` | `READABILITY_CONTENT_NOT_FOUND` | The target page has too little information to identify the website. |
+| `429` |  | The request rate limit was exceeded. If the response includes `Retry-After`, wait the indicated time before retrying. |
+| `500` | `TASK_INTERRUPTED`, `SIMILAR_SITES_PHASE_FAILED` | The task was interrupted or one of its stages failed. |
+| `502` | `TARGET_HTTP_ERROR`, `NAVIGATION_FAILED`, `CAPTCHA_CHALLENGE_FAILED`, `GOOGLE_SEARCH_EMPTY_CONTENT`, `SIMILAR_SITES_PHASE_FAILED` | A target request, navigation, CAPTCHA, search, or model call failed. `TARGET_HTTP_ERROR` may include the target site's HTTP status in `upstreamStatus`. |
+| `503` | `GOOGLE_SEARCH_TEMPORARILY_UNAVAILABLE`, `CAPTCHA_CONFIGURATION_REQUIRED`, `SIMILAR_SITES_NOT_CONFIGURED`, `QUEUE_WAIT_TIMEOUT` | Search is temporarily unavailable, a service configuration is unavailable, or the queue wait timed out. A temporary search failure may include `retryable: true`. |
+| `504` | `TASK_TIMEOUT`, `NAVIGATION_TIMEOUT`, `PROXY_CONNECTION_TIMEOUT` | The task, navigation, or proxy connection timed out. |
+
+This example shows the response for a request with `limit: 15` when the balance covers the 10-credit minimum but falls short of the 15-credit reservation.
+
+```json
+{
+  "code": "INSUFFICIENT_CREDITS",
+  "error": "Insufficient credits",
+  "requiredCredits": 15
+}
+```
