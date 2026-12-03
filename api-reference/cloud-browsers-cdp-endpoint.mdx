@@ -25,15 +25,23 @@ curl --fail-with-body -sS \
 
 Connect with Playwright, Puppeteer, or a raw CDP client. The cloud browser accepts the CDP commands its policy allows; commands outside that set return a CDP error.
 
-```javascript
-// Playwright
-const browser = await chromium.connectOverCDP(webSocketDebuggerUrl);
+<CodeGroup>
 
-// Puppeteer
-const browser = await puppeteer.connect({ browserWSEndpoint: webSocketDebuggerUrl });
-// …when done:
-await browser.disconnect(); // disconnects only; call stop to end the session
+```javascript Playwright
+import { chromium } from "playwright";
+
+const browser = await chromium.connectOverCDP(webSocketDebuggerUrl);
 ```
+
+```javascript Puppeteer
+import puppeteer from "puppeteer-core";
+
+const browser = await puppeteer.connect({ browserWSEndpoint: webSocketDebuggerUrl });
+```
+
+</CodeGroup>
+
+Disconnecting the CDP client does not stop the browser. Call [Stop browser](/api-reference/cloud-browsers-stop) when the task is finished.
 
 - Up to 4 CDP connections per session; more returns `429 CLOUD_CDP_CONNECTION_LIMIT`.
 - You can reconnect with the same URL while the same browser instance runs. After a restart or a new session, request a new URL.
