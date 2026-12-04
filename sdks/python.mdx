@@ -10,6 +10,10 @@ The AdsCrawl Python SDK works with Python 3.9 and later. It provides both synchr
   Keep your API key in server-side code. Never expose it in client-side applications.
 </Note>
 
+<Note>
+  These examples target the upcoming SDK 0.2.0. Published 0.1.0 still has the old screenshot, JSON and cloud-browser behavior. Until release, install the updated local checkout and follow its MIGRATION.md. Registry commands below install the currently published version.
+</Note>
+
 ## Install
 
 ```bash
@@ -50,8 +54,8 @@ from adscrawl import AdsCrawl
 
 client = AdsCrawl()
 html = client.html({"url": "https://www.adscrawl.net"})
-article = client.article({"url": "https://www.adscrawl.net"})
-print(article["title"], article["textContent"])
+article = client.json({"url": "https://www.adscrawl.net"})
+print(article)
 
 png = client.screenshot({
     "url": "https://www.adscrawl.net",
@@ -62,7 +66,22 @@ png = client.screenshot({
 Path("page.png").write_bytes(png)
 ```
 
-`html()` returns HTML by default. `markdown()` returns Markdown, `article()` returns a dictionary, and `screenshot()` returns PNG bytes. Use a custom `proxy` or managed `countryCode`; they cannot be combined.
+JSON extraction returns a page-dependent object and does not guarantee title, textContent or other article fields. The old article method is a deprecated JSON alias. The screenshot convenience method reads the JSON image URL, then downloads PNG bytes without forwarding the API key; the screenshot URL method returns metadata only. A custom proxy and countryCode cannot be combined.
+
+## Multi-format capture and similar sites
+
+Use capture (Capture in Go) to request multiple formats. formats and contentMode are mutually exclusive. A JSON configuration accepts prompt and schema. Markdown defaults to page mode; use extractionMode: article for article bodies. maxAge is milliseconds; 0 skips snapshot reads, and storeInCache: false skips writes.
+
+```python
+result = client.capture({
+    "url": "https://example.com",
+    "formats": ["markdown", {"type": "json", "prompt": "Extract product names and prices", "schema": {"type": "object"}}, "screenshot"],
+    "maxAge": 0, "storeInCache": False,
+})
+print(result["json"])
+```
+
+The Similar Sites method accepts limit 1–20, default 10. Candidate URLs preserve their path, query and fragment; page details are nested under metadata. `similar_sites / screenshot_url`.
 
 ## Proxy and fingerprint
 
@@ -103,7 +122,7 @@ png = client.screenshot({
         "speechVoices": "random", "fonts": "random",
         "hardware": "random", "doNotTrack": "random",
     },
-}, timeout_ms=75_000)
+}, timeout_ms=100_000)
 Path("browserscan.png").write_bytes(png)
 ```
 
@@ -159,13 +178,36 @@ finally:
 
 ## Persistent cloud browsers
 
-Use the current [Create](/api-reference/cloud-browsers-create) and [Start](/api-reference/cloud-browsers-start) APIs as separate operations. The former `launch` endpoint returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`; do not call SDK methods that still wrap it.
+Create a saved profile, then Start it. Save proxy, cookies, region and fingerprint in browserSettings; Start accepts empty options. launch was removed and its old method now fails locally. List and detail return summaries and need not contain browserSettings. List supports remark, status, region and repeated id filters.
 
-Save proxy, region, cookies and fingerprint in `browserSettings` on Create or Update. Start sends `{}` or the optional `includeCdp` flag. With no proxy or region saved, the profile uses GLOBAL. If your installed SDK still requires a proxy argument for Start, use the current HTTP API and [session examples](/guides/cloud-browser-sessions) instead of those obsolete parameters.
+```python
+import time
+from adscrawl import AdsCrawl
 
-Start attempts to return `runtime.cdpBaseUrl` for automation and `runtime.connectUrl` for the profile owner to watch and interact through Live. Pause the Agent for login or verification, let the owner finish through Live, then reread the page before resuming. A CDP lookup failure does not mean browser startup failed: check the profile and retry the CDP endpoint without creating another profile.
+client = AdsCrawl()
+browser_id = client.cloud_browsers.create({
+    "remark": "Agent workflow", "browserSettings": {"countryCode": "GLOBAL"},
+})["id"]
+try:
+    result = client.cloud_browsers.start(browser_id)
+    runtime = result["runtime"]
+    print(browser_id, runtime["status"], bool(runtime.get("cdpBaseUrl")))
+    # Connect your CDP client using runtime["cdpBaseUrl"] when available.
+    # Open runtime["connectUrl"] privately as the profile owner to intervene.
+    # Retry cdp_endpoint(browser_id, runtime["sessionId"]) if CDP issuance failed.
+finally:
+    end = time.monotonic() + 120
+    stopped = client.cloud_browsers.stop(browser_id, timeout_ms=10_000)
+    while stopped["runtime"]["status"] != "stopped" and time.monotonic() < end:
+        time.sleep(1)
+        stopped = client.cloud_browsers.get(browser_id, timeout_ms=10_000)
+    if stopped["runtime"]["status"] != "stopped":
+        raise RuntimeError(f"Stop unconfirmed for {browser_id}; inspect the profile and retry stop.")
+```
 
-List, Get, Create, Update, Start, Stop and Delete use an API key; Live uses the profile owner's login session. Call Stop when finished. Billing ends at the first accepted stop; running capacity is released only at `stopped`. Use bounded polling for `stopping`.
+runtime.cdpBaseUrl can be null; cdpErrorCode indicates CDP issuance failure while the browser may still be running. Request a fresh CDP endpoint for the current session. The owner can watch or take over through runtime.connectUrl after signing in. Pause the Agent for login or verification and reread the page before resuming. Keep connection URLs private. Stop can return 202/stopping; poll until stopped. Closing CDP or Live does not stop the instance.
+
+The SDK includes Update/Delete, CDP endpoint, upload, download listing and download methods. File operations require AdsCrawl.getFileLease on the same root CDP WebSocket, kept open throughout. Uploads are limited to 32 MiB and downloads to 128 MiB. See the [CDP file guide](/guides/cloud-browser-cdp-files) and repository MIGRATION.md.
 
 ## Async client
 
@@ -188,11 +230,11 @@ The async facade runs the dependency-free standard-library HTTP transport in wor
 ```python
 from adscrawl import AdsCrawl, AdsCrawlAPIError, AdsCrawlTimeoutError
 
-client = AdsCrawl(base_url="https://api.adscrawl.net", timeout_ms=90_000)
+client = AdsCrawl(base_url="https://api.adscrawl.net", timeout_ms=160_000)
 try:
     text = client.markdown(
         {"url": "https://www.adscrawl.net", "timeoutMs": 60_000},
-        timeout_ms=75_000,
+        timeout_ms=100_000,
     )
     print(text)
 except AdsCrawlAPIError as error:

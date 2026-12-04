@@ -10,10 +10,14 @@ AdsCrawl Go SDK 适用于 Go 1.21 及更高版本。它仅使用 Go 标准库进
   请将 API 密钥保存在服务端代码中，切勿在客户端应用中泄露。
 </Note>
 
+<Note>
+  本文示例面向待发布的 SDK 0.2.0。注册表中的 0.1.0 仍有旧截图、JSON 和云浏览器行为；发布前请从更新后的本地源码安装，参见仓库 MIGRATION.md。下方注册表命令安装的是已发布版本。
+</Note>
+
 ## 安装
 
 ```bash
-go get github.com/AdsCrawl/adscrawl-go@v0.1.0
+go get github.com/AdsCrawl/adscrawl-go@latest
 ```
 
 <Card title="adscrawl-go on GitHub" icon="github" href="https://github.com/AdsCrawl/adscrawl-go">
@@ -55,7 +59,7 @@ func main() {
 
 ## 渲染内容与截图
 
-`client.HTML(ctx, options)` 返回 HTML; `Markdown` 返回 Markdown; `Article` 返回结构化的 `Article`; `Screenshot` 返回 PNG 字节。页面选项包括 `Viewport`、`Locale`、`Cookies`、`Proxy`、受控的 `CountryCode`、`Fingerprint`、服务端 `TimeoutMS` 以及导航 `WaitUntil`。
+JSON 提取返回页面相关的通用对象，不保证 title、textContent 等文章字段。旧 article 方法是已弃用的 JSON 别名。截图便利方法先读取 JSON 中的图片 URL，再进行不携带 API Key 的 GET，最终返回 PNG 字节；获取 URL 的方法只返回元数据。自定义 proxy 与 countryCode 不能同时使用。
 
 ```go
 package main
@@ -83,14 +87,15 @@ func main() {
     }
     fmt.Println(html)
 
-    article, err := client.Article(context.Background(), adscrawl.ContentOptions{
+    article, err := client.JSON(context.Background(), adscrawl.ContentOptions{
         PageOptions: adscrawl.PageOptions{URL: "https://www.adscrawl.net"},
     })
     if err != nil {
         log.Fatal(err)
     }
-    fmt.Println(article.Title, article.TextContent)
+    fmt.Println(article)
 
+    fullPage := true
     png, err := client.Screenshot(context.Background(), adscrawl.ScreenshotOptions{
         PageOptions: adscrawl.PageOptions{
             BrowserSettings: adscrawl.BrowserSettings{
@@ -99,7 +104,7 @@ func main() {
             URL:       "https://www.adscrawl.net",
             WaitUntil: "load",
         },
-        FullPage: true,
+        FullPage: &fullPage,
     })
     if err != nil {
         log.Fatal(err)
@@ -111,6 +116,25 @@ func main() {
 ```
 
 自定义 `Proxy` 和 `CountryCode` 不能同时使用。
+
+## 多格式采集和相似网站
+
+使用 capture（Go 为 Capture）一次请求多种格式。formats 与 contentMode 互斥；JSON 配置可包含 prompt 和 schema。Markdown 默认使用 page 模式，文章正文使用 extractionMode: article。maxAge 单位为毫秒，0 表示跳过快照读取；storeInCache: false 跳过写入。
+
+```go
+no, zero := false, int64(0)
+result, err := client.Capture(ctx, adscrawl.CaptureOptions{
+    ContentOptions: adscrawl.ContentOptions{
+        PageOptions: adscrawl.PageOptions{URL: "https://example.com"},
+        MaxAge: &zero, StoreInCache: &no,
+    },
+    Formats: []any{"markdown", adscrawl.JSONExtractionFormat{Type: "json", Prompt: "Extract product names and prices", Schema: map[string]any{"type": "object"}}, "screenshot"},
+})
+if err != nil { return err }
+fmt.Println(result.JSON)
+```
+
+Similar Sites 方法支持 limit 1–20，默认 10；保留候选 URL 的路径、查询和片段，详情位于 metadata。 `SimilarSites / ScreenshotURL`.
 
 ## 代理与指纹
 
@@ -153,6 +177,7 @@ func main() {
         SpeechVoices: "random", Fonts: "random", Hardware: "random", DoNotTrack: "random",
     }
 
+    fullPage := true
     png, err := client.Screenshot(context.Background(), adscrawl.ScreenshotOptions{
         PageOptions: adscrawl.PageOptions{
             BrowserSettings: routing,
@@ -160,7 +185,7 @@ func main() {
             WaitUntil:       "networkidle",
             TimeoutMS:       60000,
         },
-        FullPage: true,
+        FullPage: &fullPage,
     })
     if err != nil {
         log.Fatal(err)
@@ -254,17 +279,56 @@ func main() {
 
 ## 持久化云浏览器
 
-使用当前 [Create](/zh/api-reference/cloud-browsers-create) 和 [Start](/zh/api-reference/cloud-browsers-start) 接口分别创建、启动配置。旧的 `launch` 接口已返回 `410 CLOUD_BROWSER_LAUNCH_REMOVED`，不要调用仍封装该接口的 SDK 方法。
+先 Create 保存 profile，再 Start 启动。代理、Cookie、地区与指纹保存在 browserSettings；Start 允许空参数。launch 已移除，旧方法会在本地报错。列表和详情是摘要，不保证返回 browserSettings；列表支持 remark、status、region 和重复 id 过滤。
 
-创建或更新时保存 `browserSettings` 中的代理、地区、Cookie 和指纹设置；Start 发送 `{}`，或设置 `includeCdp`。未设置代理或地区时使用 GLOBAL。若已安装 SDK 的类型或方法仍要求在 Start 传代理，使用当前 HTTP 接口和 [会话示例](/zh/guides/cloud-browser-sessions)，不要依赖旧参数约定。
+```go
+package main
 
-Start 默认尝试返回 `runtime.cdpBaseUrl` 供自动化连接，`runtime.connectUrl` 供配置所有者实时查看和人工操作。遇到登录或验证码时，暂停 Agent，人工通过 Live 完成后再重新读取页面继续。CDP 获取失败不代表浏览器启动失败，查询状态后重试 CDP endpoint，避免重复创建。
+import (
+    "context"
+    "fmt"
+    "log"
+    "time"
+    adscrawl "github.com/AdsCrawl/adscrawl-go"
+)
 
-列表、详情、创建、更新、启动、停止和删除使用 API key；Live 使用配置所有者的登录会话。结束后调用 Stop。计费在首次接受停止请求时结束，运行名额在 `stopped` 后释放，`stopping` 需要有限轮询。
+func run() (err error) {
+    client, err := adscrawl.NewClient(adscrawl.Config{})
+    if err != nil { return err }
+    ctx := context.Background()
+    profile, err := client.CloudBrowsers.Create(ctx, adscrawl.CreateCloudBrowserOptions{
+        Remark: "Agent workflow", BrowserSettings: &adscrawl.BrowserSettings{CountryCode: "GLOBAL"},
+    })
+    if err != nil { return err }
+    defer func() {
+        cleanup, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+        defer cancel()
+        result, stopErr := client.CloudBrowsers.Stop(cleanup, profile.ID)
+        for stopErr == nil && result.Runtime.Status != "stopped" {
+            select { case <-cleanup.Done(): stopErr = cleanup.Err(); case <-time.After(time.Second): }
+            if stopErr != nil { break }
+            state, pollErr := client.CloudBrowsers.Get(cleanup, profile.ID)
+            stopErr, result.Runtime = pollErr, state.Runtime
+        }
+        if stopErr != nil { err = fmt.Errorf("stop unconfirmed for %s; inspect and retry stop: %w", profile.ID, stopErr) }
+    }()
+    result, err := client.CloudBrowsers.Start(ctx, profile.ID, adscrawl.StartCloudBrowserOptions{})
+    if err != nil { return err }
+    fmt.Println(profile.ID, result.Runtime.Status, result.Runtime.CDPBaseURL != nil)
+    // Connect over CDP when CDPBaseURL is non-nil; keep connection URLs private.
+    // Open ConnectURL as the profile owner for manual intervention.
+    return nil
+}
+func main() { if err := run(); err != nil { log.Fatal(err) } }
+```
+
+runtime.cdpBaseUrl 可为空，cdpErrorCode 表示 CDP 签发失败，不代表浏览器未启动。可重新获取当前 session 的 CDP endpoint。runtime.connectUrl 供拥有者登录后查看和接管；Agent 遇到登录或验证码时暂停，人工完成后重新读取页面再继续。不要公开连接链接。Stop 可能返回 202/stopping，必须查询至 stopped；关闭 CDP 或 Live 不会停止实例。
+
+SDK 提供 Update/Delete、CDP endpoint、上传、下载列表及下载方法。文件操作需要在同一根 CDP WebSocket 上获取 AdsCrawl.getFileLease 并保持连接；上传最多 32 MiB，下载最多 128 MiB。详见 [CDP 文件指南](/zh/guides/cloud-browser-cdp-files) 和仓库 MIGRATION.md。
 
 ## 配置与错误处理
 
-传递 `Config{Timeout: 75 * time.Second}` 可更改 HTTP 超时时间。设置 `PageOptions.TimeoutMS` 可单独控制远程浏览器任务超时。
+传递 `Config{Timeout: 100 * time.Second}` 可更改 HTTP 超时时间。设置 `PageOptions.TimeoutMS` 可单独控制远程浏览器任务超时。
 
 ```go
 var apiErr *adscrawl.APIError
