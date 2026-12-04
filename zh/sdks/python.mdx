@@ -10,6 +10,10 @@ AdsCrawl Python SDK 兼容 Python 3.9 及更高版本。它同时提供同步和
   请将 API 密钥保存在服务端代码中，切勿在客户端应用中暴露。
 </Note>
 
+<Note>
+  本文示例面向待发布的 SDK 0.2.0。注册表中的 0.1.0 仍有旧截图、JSON 和云浏览器行为；发布前请从更新后的本地源码安装，参见仓库 MIGRATION.md。下方注册表命令安装的是已发布版本。
+</Note>
+
 ## 安装
 
 ```bash
@@ -50,8 +54,8 @@ from adscrawl import AdsCrawl
 
 client = AdsCrawl()
 html = client.html({"url": "https://www.adscrawl.net"})
-article = client.article({"url": "https://www.adscrawl.net"})
-print(article["title"], article["textContent"])
+article = client.json({"url": "https://www.adscrawl.net"})
+print(article)
 
 png = client.screenshot({
     "url": "https://www.adscrawl.net",
@@ -62,7 +66,22 @@ png = client.screenshot({
 Path("page.png").write_bytes(png)
 ```
 
-`html()` 默认返回 HTML。`markdown()` 返回 Markdown，`article()` 返回字典，`screenshot()` 返回 PNG 字节。你可以使用自定义 `proxy` 或托管 `countryCode`，两者不能同时使用。
+JSON 提取返回页面相关的通用对象，不保证 title、textContent 等文章字段。旧 article 方法是已弃用的 JSON 别名。截图便利方法先读取 JSON 中的图片 URL，再进行不携带 API Key 的 GET，最终返回 PNG 字节；获取 URL 的方法只返回元数据。自定义 proxy 与 countryCode 不能同时使用。
+
+## 多格式采集和相似网站
+
+使用 capture（Go 为 Capture）一次请求多种格式。formats 与 contentMode 互斥；JSON 配置可包含 prompt 和 schema。Markdown 默认使用 page 模式，文章正文使用 extractionMode: article。maxAge 单位为毫秒，0 表示跳过快照读取；storeInCache: false 跳过写入。
+
+```python
+result = client.capture({
+    "url": "https://example.com",
+    "formats": ["markdown", {"type": "json", "prompt": "Extract product names and prices", "schema": {"type": "object"}}, "screenshot"],
+    "maxAge": 0, "storeInCache": False,
+})
+print(result["json"])
+```
+
+Similar Sites 方法支持 limit 1–20，默认 10；保留候选 URL 的路径、查询和片段，详情位于 metadata。 `similar_sites / screenshot_url`.
 
 ## 代理与指纹
 
@@ -103,7 +122,7 @@ png = client.screenshot({
         "speechVoices": "random", "fonts": "random",
         "hardware": "random", "doNotTrack": "random",
     },
-}, timeout_ms=75_000)
+}, timeout_ms=100_000)
 Path("browserscan.png").write_bytes(png)
 ```
 
@@ -159,13 +178,36 @@ finally:
 
 ## 持久化云浏览器
 
-使用当前 [Create](/zh/api-reference/cloud-browsers-create) 和 [Start](/zh/api-reference/cloud-browsers-start) 接口分别创建、启动配置。旧的 `launch` 接口已返回 `410 CLOUD_BROWSER_LAUNCH_REMOVED`，不要调用仍封装该接口的 SDK 方法。
+先 Create 保存 profile，再 Start 启动。代理、Cookie、地区与指纹保存在 browserSettings；Start 允许空参数。launch 已移除，旧方法会在本地报错。列表和详情是摘要，不保证返回 browserSettings；列表支持 remark、status、region 和重复 id 过滤。
 
-创建或更新时保存 `browserSettings` 中的代理、地区、Cookie 和指纹设置；Start 发送 `{}`，或设置 `includeCdp`。未设置代理或地区时使用 GLOBAL。若已安装 SDK 的类型或方法仍要求在 Start 传代理，使用当前 HTTP 接口和 [会话示例](/zh/guides/cloud-browser-sessions)，不要依赖旧参数约定。
+```python
+import time
+from adscrawl import AdsCrawl
 
-Start 默认尝试返回 `runtime.cdpBaseUrl` 供自动化连接，`runtime.connectUrl` 供配置所有者实时查看和人工操作。遇到登录或验证码时，暂停 Agent，人工通过 Live 完成后再重新读取页面继续。CDP 获取失败不代表浏览器启动失败，查询状态后重试 CDP endpoint，避免重复创建。
+client = AdsCrawl()
+browser_id = client.cloud_browsers.create({
+    "remark": "Agent workflow", "browserSettings": {"countryCode": "GLOBAL"},
+})["id"]
+try:
+    result = client.cloud_browsers.start(browser_id)
+    runtime = result["runtime"]
+    print(browser_id, runtime["status"], bool(runtime.get("cdpBaseUrl")))
+    # Connect your CDP client using runtime["cdpBaseUrl"] when available.
+    # Open runtime["connectUrl"] privately as the profile owner to intervene.
+    # Retry cdp_endpoint(browser_id, runtime["sessionId"]) if CDP issuance failed.
+finally:
+    end = time.monotonic() + 120
+    stopped = client.cloud_browsers.stop(browser_id, timeout_ms=10_000)
+    while stopped["runtime"]["status"] != "stopped" and time.monotonic() < end:
+        time.sleep(1)
+        stopped = client.cloud_browsers.get(browser_id, timeout_ms=10_000)
+    if stopped["runtime"]["status"] != "stopped":
+        raise RuntimeError(f"Stop unconfirmed for {browser_id}; inspect the profile and retry stop.")
+```
 
-列表、详情、创建、更新、启动、停止和删除使用 API key；Live 使用配置所有者的登录会话。结束后调用 Stop。计费在首次接受停止请求时结束，运行名额在 `stopped` 后释放，`stopping` 需要有限轮询。
+runtime.cdpBaseUrl 可为空，cdpErrorCode 表示 CDP 签发失败，不代表浏览器未启动。可重新获取当前 session 的 CDP endpoint。runtime.connectUrl 供拥有者登录后查看和接管；Agent 遇到登录或验证码时暂停，人工完成后重新读取页面再继续。不要公开连接链接。Stop 可能返回 202/stopping，必须查询至 stopped；关闭 CDP 或 Live 不会停止实例。
+
+SDK 提供 Update/Delete、CDP endpoint、上传、下载列表及下载方法。文件操作需要在同一根 CDP WebSocket 上获取 AdsCrawl.getFileLease 并保持连接；上传最多 32 MiB，下载最多 128 MiB。详见 [CDP 文件指南](/zh/guides/cloud-browser-cdp-files) 和仓库 MIGRATION.md。
 
 ## 异步客户端
 
@@ -188,11 +230,11 @@ asyncio.run(main())
 ```python
 from adscrawl import AdsCrawl, AdsCrawlAPIError, AdsCrawlTimeoutError
 
-client = AdsCrawl(base_url="https://api.adscrawl.net", timeout_ms=90_000)
+client = AdsCrawl(base_url="https://api.adscrawl.net", timeout_ms=160_000)
 try:
     text = client.markdown(
         {"url": "https://www.adscrawl.net", "timeoutMs": 60_000},
-        timeout_ms=75_000,
+        timeout_ms=100_000,
     )
     print(text)
 except AdsCrawlAPIError as error:
