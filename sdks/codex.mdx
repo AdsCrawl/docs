@@ -4,7 +4,7 @@ description: "Use the AdsCrawl Codex plugin to render pages, and capture full-pa
 sidebarTitle: "Codex Plugin"
 ---
 
-The AdsCrawl Codex plugin lets you ask Codex to read a JavaScript-rendered page as Markdown, HTML or article JSON, or save the page as a PNG screenshot.
+The AdsCrawl Codex plugin lets you ask Codex to read a JavaScript-rendered page as Markdown, HTML or structured JSON, or save the page as a PNG screenshot.
 
 ## Pricing
 
@@ -12,11 +12,11 @@ The plugin is free to install. AdsCrawl bills the connected account for browser 
 
 ## Limits
 
-The bundled command requires Python 3.9+ and an AdsCrawl API key. It reads one URL per invocation. Its default timeout is 60 seconds and `--timeout-ms` accepts up to 3,600,000 ms. For a sequence of clicks or form submissions, use a remote CDP session with your browser automation library. Sites can require login or return a verification page. [Remote CDP](/concepts/remote-cdp)
+The bundled command requires Python 3.9+ and an AdsCrawl API key. It reads one URL per invocation. Its default task timeout is 120 seconds with an HTTP budget of at least 160 seconds and `--timeout-ms` accepts up to 3,600,000 ms. For a sequence of clicks or form submissions, use a remote CDP session with your browser automation library. Sites can require login or return a verification page. [Remote CDP](/concepts/remote-cdp)
 
 ## Features
 
-- Render a URL as Markdown, HTML, or structured article JSON.
+- Render a URL as Markdown, HTML, or structured JSON.
 - Capture a full-page or viewport PNG screenshot.
 - Select a managed country route and navigation wait strategy.
 - Use AdsCrawl CDP sessions for interactive browser work through your project's browser automation library.
@@ -25,6 +25,10 @@ The bundled command requires Python 3.9+ and an AdsCrawl API key. It reads one U
 
 - Python 3.9 or later.
 - An [AdsCrawl account](https://app.adscrawl.net/register/) with an API key.
+
+<Note>
+  Version 0.2.3 is prepared in source and has not been published. Test with the local checkout installation below. After release, upgrade the marketplace and reinstall, then start a new task and verify the loaded path contains 0.2.3. Do not manually edit plugin caches.
+</Note>
 
 ## Install
 
@@ -72,7 +76,7 @@ python3 plugins/adscrawl/scripts/adscrawl.py render \
 ```
 
 <Note>
-`--format` accepts `markdown`, `html`, or `article` (structured article JSON).
+`--format` accepts `markdown`, `html`, or `json`; `article` is a deprecated alias. JSON fields depend on the page.
 </Note>
 
 ### Capture a screenshot
@@ -91,3 +95,5 @@ For interactive browser work (clicking, filling forms, multi-step flows), use Ad
 <Note>
   Plugin requests can consume AdsCrawl credits. See [Credits and limits](/credits-and-limits).
 </Note>
+
+The screenshot API returns a JSON image URL. The script downloads it without an API key and validates a PNG of at most 8 MiB. Persistent profiles use Create → Start, support CDP automation and owner-authenticated Live handoff, and require Stop followed by confirmation of stopped.

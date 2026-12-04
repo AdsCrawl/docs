@@ -4,7 +4,7 @@ description: "使用 AdsCrawl Codex 插件在 OpenAI Codex 中渲染页面并捕
 sidebarTitle: "Codex Plugin"
 ---
 
-AdsCrawl Codex 插件让你用自然语言在 Codex 中读取 JavaScript 渲染后的页面，获取 Markdown、HTML、文章 JSON 或 PNG 截图。
+AdsCrawl Codex 插件让你用自然语言在 Codex 中读取 JavaScript 渲染后的页面，获取 Markdown、HTML、结构化 JSON 或 PNG 截图。
 
 ## 定价
 
@@ -12,11 +12,11 @@ AdsCrawl Codex 插件让你用自然语言在 Codex 中读取 JavaScript 渲染�
 
 ## 限制
 
-插件命令需要 Python 3.9 或更新版本及 AdsCrawl API key，每次处理一个 URL。默认超时为 60 秒，`--timeout-ms` 的上限为 3,600,000 毫秒。需要连续点击或提交表单时，请通过浏览器自动化库操作远程 CDP 会话。目标站点可能要求登录或返回验证页。[远程 CDP](/zh/concepts/remote-cdp)
+插件命令需要 Python 3.9 或更新版本及 AdsCrawl API key，每次处理一个 URL。默认任务超时为 120 秒，HTTP 等待预算至少为 160 秒，`--timeout-ms` 的上限为 3,600,000 毫秒。需要连续点击或提交表单时，请通过浏览器自动化库操作远程 CDP 会话。目标站点可能要求登录或返回验证页。[远程 CDP](/zh/concepts/remote-cdp)
 
 ## 功能
 
-- 将 URL 渲染为 Markdown、HTML 或结构化 article JSON。
+- 将 URL 渲染为 Markdown、HTML 或结构化 JSON。
 - 捕获整页或视口范围内的 PNG 截图。
 - 选择托管的国家/地区路由和导航等待策略。
 - 通过项目中的浏览器自动化库使用 AdsCrawl CDP 会话进行交互式浏览器操作。
@@ -25,6 +25,10 @@ AdsCrawl Codex 插件让你用自然语言在 Codex 中读取 JavaScript 渲染�
 
 - Python 3.9 或更高版本。
 - 拥有 API 密钥的 [AdsCrawl 账户](https://app.adscrawl.net/register/)。
+
+<Note>
+  0.2.3 已在源码中准备，尚未发布；使用下方本地 checkout 安装方式测试。发布后升级 marketplace 并重新安装，开启新任务确认加载路径包含 0.2.3。不要手动改写插件缓存。
+</Note>
 
 ## 安装
 
@@ -72,7 +76,7 @@ python3 plugins/adscrawl/scripts/adscrawl.py render \
 ```
 
 <Note>
-`--format` 支持 `markdown`、`html` 或 `article`（结构化文章 JSON）。
+`--format` 支持 `markdown`、`html` 或 `json`；`article` 是已弃用的别名，JSON 字段依页面内容生成。
 </Note>
 
 ### 捕获截图
@@ -91,3 +95,5 @@ python3 plugins/adscrawl/scripts/adscrawl.py screenshot \
 <Note>
   插件请求会消耗 AdsCrawl 积分。详见 [积分与限制](/zh/credits-and-limits)。
 </Note>
+
+截图 API 返回包含图片 URL 的 JSON，脚本再进行不携带 API Key 的 GET，并验证 8 MiB 以内的 PNG。云浏览器使用 Create → Start，支持 CDP 自动化与拥有者登录后的 Live 接管；结束后调用 Stop 并确认 stopped。

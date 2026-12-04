@@ -10,10 +10,14 @@ The AdsCrawl Go SDK works with Go 1.21 and later. It uses only the Go standard l
   Keep your API key in server-side code. Never expose it in client-side applications.
 </Note>
 
+<Note>
+  These examples target the upcoming SDK 0.2.0. Published 0.1.0 still has the old screenshot, JSON and cloud-browser behavior. Until release, install the updated local checkout and follow its MIGRATION.md. Registry commands below install the currently published version.
+</Note>
+
 ## Install
 
 ```bash
-go get github.com/AdsCrawl/adscrawl-go@v0.1.0
+go get github.com/AdsCrawl/adscrawl-go@latest
 ```
 
 <Card title="adscrawl-go on GitHub" icon="github" href="https://github.com/AdsCrawl/adscrawl-go">
@@ -55,7 +59,7 @@ func main() {
 
 ## Rendered content and screenshots
 
-`client.HTML(ctx, options)` returns HTML; `Markdown` returns Markdown; `Article` returns a structured `Article`; `Screenshot` returns PNG bytes. Page options include `Viewport`, `Locale`, `Cookies`, `Proxy`, managed `CountryCode`, `Fingerprint`, server-side `TimeoutMS`, and navigation `WaitUntil`.
+JSON extraction returns a page-dependent object and does not guarantee title, textContent or other article fields. The old article method is a deprecated JSON alias. The screenshot convenience method reads the JSON image URL, then downloads PNG bytes without forwarding the API key; the screenshot URL method returns metadata only. A custom proxy and countryCode cannot be combined.
 
 ```go
 package main
@@ -83,14 +87,15 @@ func main() {
     }
     fmt.Println(html)
 
-    article, err := client.Article(context.Background(), adscrawl.ContentOptions{
+    article, err := client.JSON(context.Background(), adscrawl.ContentOptions{
         PageOptions: adscrawl.PageOptions{URL: "https://www.adscrawl.net"},
     })
     if err != nil {
         log.Fatal(err)
     }
-    fmt.Println(article.Title, article.TextContent)
+    fmt.Println(article)
 
+    fullPage := true
     png, err := client.Screenshot(context.Background(), adscrawl.ScreenshotOptions{
         PageOptions: adscrawl.PageOptions{
             BrowserSettings: adscrawl.BrowserSettings{
@@ -99,7 +104,7 @@ func main() {
             URL:       "https://www.adscrawl.net",
             WaitUntil: "load",
         },
-        FullPage: true,
+        FullPage: &fullPage,
     })
     if err != nil {
         log.Fatal(err)
@@ -111,6 +116,25 @@ func main() {
 ```
 
 A custom `Proxy` and `CountryCode` cannot be combined.
+
+## Multi-format capture and similar sites
+
+Use capture (Capture in Go) to request multiple formats. formats and contentMode are mutually exclusive. A JSON configuration accepts prompt and schema. Markdown defaults to page mode; use extractionMode: article for article bodies. maxAge is milliseconds; 0 skips snapshot reads, and storeInCache: false skips writes.
+
+```go
+no, zero := false, int64(0)
+result, err := client.Capture(ctx, adscrawl.CaptureOptions{
+    ContentOptions: adscrawl.ContentOptions{
+        PageOptions: adscrawl.PageOptions{URL: "https://example.com"},
+        MaxAge: &zero, StoreInCache: &no,
+    },
+    Formats: []any{"markdown", adscrawl.JSONExtractionFormat{Type: "json", Prompt: "Extract product names and prices", Schema: map[string]any{"type": "object"}}, "screenshot"},
+})
+if err != nil { return err }
+fmt.Println(result.JSON)
+```
+
+The Similar Sites method accepts limit 1–20, default 10. Candidate URLs preserve their path, query and fragment; page details are nested under metadata. `SimilarSites / ScreenshotURL`.
 
 ## Proxy and fingerprint
 
@@ -153,6 +177,7 @@ func main() {
         SpeechVoices: "random", Fonts: "random", Hardware: "random", DoNotTrack: "random",
     }
 
+    fullPage := true
     png, err := client.Screenshot(context.Background(), adscrawl.ScreenshotOptions{
         PageOptions: adscrawl.PageOptions{
             BrowserSettings: routing,
@@ -160,7 +185,7 @@ func main() {
             WaitUntil:       "networkidle",
             TimeoutMS:       60000,
         },
-        FullPage: true,
+        FullPage: &fullPage,
     })
     if err != nil {
         log.Fatal(err)
@@ -254,17 +279,56 @@ func main() {
 
 ## Persistent cloud browsers
 
-Use the current [Create](/api-reference/cloud-browsers-create) and [Start](/api-reference/cloud-browsers-start) APIs as separate operations. The former `launch` endpoint returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`; do not call SDK methods that still wrap it.
+Create a saved profile, then Start it. Save proxy, cookies, region and fingerprint in browserSettings; Start accepts empty options. launch was removed and its old method now fails locally. List and detail return summaries and need not contain browserSettings. List supports remark, status, region and repeated id filters.
 
-Save proxy, region, cookies and fingerprint in `browserSettings` on Create or Update. Start sends `{}` or the optional `includeCdp` flag. With no proxy or region saved, the profile uses GLOBAL. If your installed SDK still requires a proxy argument for Start, use the current HTTP API and [session examples](/guides/cloud-browser-sessions) instead of those obsolete parameters.
+```go
+package main
 
-Start attempts to return `runtime.cdpBaseUrl` for automation and `runtime.connectUrl` for the profile owner to watch and interact through Live. Pause the Agent for login or verification, let the owner finish through Live, then reread the page before resuming. A CDP lookup failure does not mean browser startup failed: check the profile and retry the CDP endpoint without creating another profile.
+import (
+    "context"
+    "fmt"
+    "log"
+    "time"
+    adscrawl "github.com/AdsCrawl/adscrawl-go"
+)
 
-List, Get, Create, Update, Start, Stop and Delete use an API key; Live uses the profile owner's login session. Call Stop when finished. Billing ends at the first accepted stop; running capacity is released only at `stopped`. Use bounded polling for `stopping`.
+func run() (err error) {
+    client, err := adscrawl.NewClient(adscrawl.Config{})
+    if err != nil { return err }
+    ctx := context.Background()
+    profile, err := client.CloudBrowsers.Create(ctx, adscrawl.CreateCloudBrowserOptions{
+        Remark: "Agent workflow", BrowserSettings: &adscrawl.BrowserSettings{CountryCode: "GLOBAL"},
+    })
+    if err != nil { return err }
+    defer func() {
+        cleanup, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+        defer cancel()
+        result, stopErr := client.CloudBrowsers.Stop(cleanup, profile.ID)
+        for stopErr == nil && result.Runtime.Status != "stopped" {
+            select { case <-cleanup.Done(): stopErr = cleanup.Err(); case <-time.After(time.Second): }
+            if stopErr != nil { break }
+            state, pollErr := client.CloudBrowsers.Get(cleanup, profile.ID)
+            stopErr, result.Runtime = pollErr, state.Runtime
+        }
+        if stopErr != nil { err = fmt.Errorf("stop unconfirmed for %s; inspect and retry stop: %w", profile.ID, stopErr) }
+    }()
+    result, err := client.CloudBrowsers.Start(ctx, profile.ID, adscrawl.StartCloudBrowserOptions{})
+    if err != nil { return err }
+    fmt.Println(profile.ID, result.Runtime.Status, result.Runtime.CDPBaseURL != nil)
+    // Connect over CDP when CDPBaseURL is non-nil; keep connection URLs private.
+    // Open ConnectURL as the profile owner for manual intervention.
+    return nil
+}
+func main() { if err := run(); err != nil { log.Fatal(err) } }
+```
+
+runtime.cdpBaseUrl can be null; cdpErrorCode indicates CDP issuance failure while the browser may still be running. Request a fresh CDP endpoint for the current session. The owner can watch or take over through runtime.connectUrl after signing in. Pause the Agent for login or verification and reread the page before resuming. Keep connection URLs private. Stop can return 202/stopping; poll until stopped. Closing CDP or Live does not stop the instance.
+
+The SDK includes Update/Delete, CDP endpoint, upload, download listing and download methods. File operations require AdsCrawl.getFileLease on the same root CDP WebSocket, kept open throughout. Uploads are limited to 32 MiB and downloads to 128 MiB. See the [CDP file guide](/guides/cloud-browser-cdp-files) and repository MIGRATION.md.
 
 ## Configuration and errors
 
-Pass `Config{Timeout: 75 * time.Second}` to change the HTTP deadline. Set `PageOptions.TimeoutMS` to control the remote browser task separately.
+Pass `Config{Timeout: 100 * time.Second}` to change the HTTP deadline. Set `PageOptions.TimeoutMS` to control the remote browser task separately.
 
 ```go
 var apiErr *adscrawl.APIError

@@ -6,19 +6,23 @@ sidebarTitle: "概览"
 
 官方 AdsCrawl SDK 可以将 URL 转换为渲染后的 HTML、Markdown、结构化数据或 PNG 截图。当你的工作流需要交互时，可以通过 Playwright 或 Puppeteer 连接远程浏览器。所有 SDK 遵循相同的设计原则：零运行时依赖、显式 HTTP 超时、类型化错误，并且不会对计费的请求或浏览器创建自动重试。
 
+<Note>
+  本分支文档面向待发布的 SDK 0.2.0 和 Codex 插件 0.2.3，安装源尚未发布这些版本。新功能请从对应更新后的源码构建，并阅读各仓库 MIGRATION.md。
+</Note>
+
 ## 支持的语言
 
 | 语言 | 安装命令 | 版本要求 | 仓库 |
 | --- | --- | --- | --- |
 | JavaScript / TypeScript | `npm install adscrawl` | Node.js 20+ | [adscrawl-js](https://github.com/AdsCrawl/adscrawl-js) |
 | Python | `pip install adscrawl` | Python 3.9+ | [adscrawl-python](https://github.com/AdsCrawl/adscrawl-python) |
-| Go | `go get github.com/AdsCrawl/adscrawl-go@v0.1.0` | Go 1.21+ | [adscrawl-go](https://github.com/AdsCrawl/adscrawl-go) |
+| Go | `go get github.com/AdsCrawl/adscrawl-go@latest` | Go 1.21+ | [adscrawl-go](https://github.com/AdsCrawl/adscrawl-go) |
 | Ruby | `gem install adscrawl` | Ruby 3.1+ | [adscrawl-ruby](https://github.com/AdsCrawl/adscrawl-ruby) |
 | PHP | `composer require adscrawl/adscrawl` | PHP 8.1+ | [adscrawl-php](https://github.com/AdsCrawl/adscrawl-php) |
 
 ## 核心能力
 
-- **渲染内容和截图** — 从任意 URL 获取 HTML、Markdown 或文章对象，或通过指定视口、整页及元素级别的方式截取 PNG 截图。
+- **渲染内容和截图** — 从任意 URL 获取 HTML、Markdown 或页面相关的 JSON 对象，或通过指定视口、整页及元素级别的方式截取 PNG 截图。
 - **结构化提取和模板** — 使用 DOM 选择器或网络响应从页面提取命名字段，或使用内置的 SPA 模板如 `google-trends-explore`。
 - **远程 CDP 会话** — 创建短期浏览器会话，并将你自己的 Playwright、Puppeteer 或 CDP 兼容库连接到 `cdpBaseUrl`。
 - **持久化云浏览器** — 创建长期浏览器配置文件，按需启动和停止，并在会话之间保留 Cookie、标签页和配置。
@@ -30,7 +34,7 @@ sidebarTitle: "概览"
 
 - **API 密钥**：默认读取 `ADSCRAWL_API_KEY` 环境变量。你也可以在初始化客户端时显式传入。
 - **Base URL**：依次为 `ADSCRAWL_BASE_URL`、`ADSCRAWL_API_URL`，最后默认使用 `https://api.adscrawl.net`。
-- **HTTP 超时**：大多数调用默认 90 秒。云浏览器使用独立的 Create 和 Start；旧 launch 接口已移除。
+- **HTTP 超时**：大多数调用默认 160 秒。云浏览器使用独立的 Create 和 Start；旧 launch 接口已移除。
 
 所有 SDK 仅限服务器端使用。请勿将 API 密钥暴露在前端打包文件中。
 

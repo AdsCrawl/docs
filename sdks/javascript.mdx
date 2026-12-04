@@ -10,6 +10,10 @@ The AdsCrawl JavaScript SDK works in Node.js 20 and later, supports both ESM and
   Keep your API key in server-side code. The SDK is not designed for use in browser bundles.
 </Note>
 
+<Note>
+  These examples target the upcoming SDK 0.2.0. Published 0.1.0 still has the old screenshot, JSON and cloud-browser behavior. Until release, install the updated local checkout and follow its MIGRATION.md. Registry commands below install the currently published version.
+</Note>
+
 ## Install
 
 ```bash
@@ -74,8 +78,8 @@ const client = new AdsCrawl();
 const html = await client.html({ url: 'https://www.adscrawl.net' });
 console.log(html);
 
-const article = await client.article({ url: 'https://www.adscrawl.net' });
-console.log(article.title, article.textContent);
+const article = await client.json({ url: 'https://www.adscrawl.net' });
+console.log(article);
 
 const png = await client.screenshot({
   url: 'https://www.adscrawl.net',
@@ -86,7 +90,22 @@ const png = await client.screenshot({
 await writeFile('page.png', png);
 ```
 
-`html()` returns a string for `contentMode: 'html'` (the default) or `'markdown'`, and an `Article` for `'json'`. `markdown()` and `article()` are conveniences for those modes. `screenshot()` returns a `Uint8Array` containing a PNG.
+JSON extraction returns a page-dependent object and does not guarantee title, textContent or other article fields. The old article method is a deprecated JSON alias. The screenshot convenience method reads the JSON image URL, then downloads PNG bytes without forwarding the API key; the screenshot URL method returns metadata only. A custom proxy and countryCode cannot be combined.
+
+## Multi-format capture and similar sites
+
+Use capture (Capture in Go) to request multiple formats. formats and contentMode are mutually exclusive. A JSON configuration accepts prompt and schema. Markdown defaults to page mode; use extractionMode: article for article bodies. maxAge is milliseconds; 0 skips snapshot reads, and storeInCache: false skips writes.
+
+```ts
+const result = await client.capture({
+  url: 'https://example.com',
+  formats: ['markdown', { type: 'json', prompt: 'Extract product names and prices', schema: { type: 'object' } }, 'screenshot'],
+  maxAge: 0, storeInCache: false,
+});
+console.log(result.json);
+```
+
+The Similar Sites method accepts limit 1–20, default 10. Candidate URLs preserve their path, query and fragment; page details are nested under metadata. `similarSites / screenshotUrl`.
 
 ## Proxy and fingerprint
 
@@ -149,7 +168,7 @@ const png = await client.screenshot({
     hardware: 'random',
     doNotTrack: 'random',
   },
-}, { timeoutMs: 75_000 });
+}, { timeoutMs: 100_000 });
 
 const output = 'browserscan.png';
 await writeFile(output, png);
@@ -245,13 +264,36 @@ try {
 
 ## Persistent cloud browsers
 
-Use the current [Create](/api-reference/cloud-browsers-create) and [Start](/api-reference/cloud-browsers-start) APIs as separate operations. The former `launch` endpoint returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`; do not call SDK methods that still wrap it.
+Create a saved profile, then Start it. Save proxy, cookies, region and fingerprint in browserSettings; Start accepts empty options. launch was removed and its old method now fails locally. List and detail return summaries and need not contain browserSettings. List supports remark, status, region and repeated id filters.
 
-Save proxy, region, cookies and fingerprint in `browserSettings` on Create or Update. Start sends `{}` or the optional `includeCdp` flag. With no proxy or region saved, the profile uses GLOBAL. If your installed SDK still requires a proxy argument for Start, use the current HTTP API and [session examples](/guides/cloud-browser-sessions) instead of those obsolete parameters.
+```js
+import { setTimeout as delay } from 'node:timers/promises';
+import AdsCrawl from '../dist/esm/index.js';
 
-Start attempts to return `runtime.cdpBaseUrl` for automation and `runtime.connectUrl` for the profile owner to watch and interact through Live. Pause the Agent for login or verification, let the owner finish through Live, then reread the page before resuming. A CDP lookup failure does not mean browser startup failed: check the profile and retry the CDP endpoint without creating another profile.
+const client = new AdsCrawl();
+const { id } = await client.cloudBrowsers.create({
+  remark: 'Agent workflow', browserSettings: { countryCode: 'GLOBAL' },
+});
+try {
+  const { runtime, cdpErrorCode } = await client.cloudBrowsers.start(id);
+  console.log({ id, status: runtime.status, cdpAvailable: Boolean(runtime.cdpBaseUrl), cdpErrorCode });
+  // Pass runtime.cdpBaseUrl to your CDP client when available.
+  // Open runtime.connectUrl privately as the profile owner for login or manual control.
+  // If CDP is unavailable, retry cdpEndpoint(id, runtime.sessionId), not start().
+} finally {
+  const end = Date.now() + 120_000;
+  let result = await client.cloudBrowsers.stop(id, { timeoutMs: 10_000 });
+  while (result.runtime.status !== 'stopped' && Date.now() < end) {
+    await delay(1000);
+    result = await client.cloudBrowsers.get(id, { timeoutMs: 10_000 });
+  }
+  if (result.runtime.status !== 'stopped') throw new Error(`Stop unconfirmed for ${id}; inspect the profile and retry stop.`);
+}
+```
 
-List, Get, Create, Update, Start, Stop and Delete use an API key; Live uses the profile owner's login session. Call Stop when finished. Billing ends at the first accepted stop; running capacity is released only at `stopped`. Use bounded polling for `stopping`.
+runtime.cdpBaseUrl can be null; cdpErrorCode indicates CDP issuance failure while the browser may still be running. Request a fresh CDP endpoint for the current session. The owner can watch or take over through runtime.connectUrl after signing in. Pause the Agent for login or verification and reread the page before resuming. Keep connection URLs private. Stop can return 202/stopping; poll until stopped. Closing CDP or Live does not stop the instance.
+
+The SDK includes Update/Delete, CDP endpoint, upload, download listing and download methods. File operations require AdsCrawl.getFileLease on the same root CDP WebSocket, kept open throughout. Uploads are limited to 32 MiB and downloads to 128 MiB. See the [CDP file guide](/guides/cloud-browser-cdp-files) and repository MIGRATION.md.
 
 ## Configuration, deadlines, and cancellation
 
@@ -261,19 +303,19 @@ import AdsCrawl from 'adscrawl';
 const client = new AdsCrawl({
   apiKey: process.env.ADSCRAWL_API_KEY,
   baseURL: 'https://api.adscrawl.net',
-  timeoutMs: 90_000,
+  timeoutMs: 160_000,
   // fetch: customFetch,
 });
 
 const controller = new AbortController();
 const result = await client.markdown(
   { url: 'https://www.adscrawl.net', timeoutMs: 60_000 }, // Server task timeout.
-  { timeoutMs: 75_000, signal: controller.signal }, // HTTP deadline / cancellation.
+  { timeoutMs: 100_000, signal: controller.signal }, // HTTP deadline / cancellation.
 );
 console.log(result);
 ```
 
-The API key defaults to `ADSCRAWL_API_KEY`. The API origin defaults to `ADSCRAWL_BASE_URL`, then `ADSCRAWL_API_URL`, then `https://api.adscrawl.net`. HTTP deadlines cover both the request and reading its response. Ordinary calls default to 90 seconds. The former `launch` endpoint is removed; use an HTTP deadline that covers the server startup wait for Start. For long tasks, set an HTTP deadline greater than the server task timeout.
+The API key defaults to `ADSCRAWL_API_KEY`. The API origin defaults to `ADSCRAWL_BASE_URL`, then `ADSCRAWL_API_URL`, then `https://api.adscrawl.net`. HTTP deadlines cover both the request and reading its response. Ordinary calls default to 160 seconds. The former `launch` endpoint is removed; use an HTTP deadline that covers the server startup wait for Start. For long tasks, set an HTTP deadline greater than the server task timeout.
 
 <Warning>
   Cancellation or a deadline does not prove remote work stopped.
