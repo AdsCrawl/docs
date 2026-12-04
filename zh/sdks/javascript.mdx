@@ -10,6 +10,10 @@ AdsCrawl JavaScript SDK 适用于 Node.js 20 及更高版本，同时支持 ESM 
   请将 API 密钥保留在服务端代码中。该 SDK 不适用于浏览器打包环境。
 </Note>
 
+<Note>
+  本文示例面向待发布的 SDK 0.2.0。注册表中的 0.1.0 仍有旧截图、JSON 和云浏览器行为；发布前请从更新后的本地源码安装，参见仓库 MIGRATION.md。下方注册表命令安装的是已发布版本。
+</Note>
+
 ## 安装
 
 ```bash
@@ -74,8 +78,8 @@ const client = new AdsCrawl();
 const html = await client.html({ url: 'https://www.adscrawl.net' });
 console.log(html);
 
-const article = await client.article({ url: 'https://www.adscrawl.net' });
-console.log(article.title, article.textContent);
+const article = await client.json({ url: 'https://www.adscrawl.net' });
+console.log(article);
 
 const png = await client.screenshot({
   url: 'https://www.adscrawl.net',
@@ -86,7 +90,22 @@ const png = await client.screenshot({
 await writeFile('page.png', png);
 ```
 
-`html()` 在 `contentMode` 为 `'html'`（默认值）或 `'markdown'` 时返回字符串，在 `'json'` 时返回 `Article`。`markdown()` 和 `article()` 是这些模式的便捷方法。`screenshot()` 返回包含 PNG 的 `Uint8Array`。
+JSON 提取返回页面相关的通用对象，不保证 title、textContent 等文章字段。旧 article 方法是已弃用的 JSON 别名。截图便利方法先读取 JSON 中的图片 URL，再进行不携带 API Key 的 GET，最终返回 PNG 字节；获取 URL 的方法只返回元数据。自定义 proxy 与 countryCode 不能同时使用。
+
+## 多格式采集和相似网站
+
+使用 capture（Go 为 Capture）一次请求多种格式。formats 与 contentMode 互斥；JSON 配置可包含 prompt 和 schema。Markdown 默认使用 page 模式，文章正文使用 extractionMode: article。maxAge 单位为毫秒，0 表示跳过快照读取；storeInCache: false 跳过写入。
+
+```ts
+const result = await client.capture({
+  url: 'https://example.com',
+  formats: ['markdown', { type: 'json', prompt: 'Extract product names and prices', schema: { type: 'object' } }, 'screenshot'],
+  maxAge: 0, storeInCache: false,
+});
+console.log(result.json);
+```
+
+Similar Sites 方法支持 limit 1–20，默认 10；保留候选 URL 的路径、查询和片段，详情位于 metadata。 `similarSites / screenshotUrl`.
 
 ## 代理和指纹
 
@@ -149,7 +168,7 @@ const png = await client.screenshot({
     hardware: 'random',
     doNotTrack: 'random',
   },
-}, { timeoutMs: 75_000 });
+}, { timeoutMs: 100_000 });
 
 const output = 'browserscan.png';
 await writeFile(output, png);
@@ -245,13 +264,36 @@ try {
 
 ## 持久化云浏览器
 
-使用当前 [Create](/zh/api-reference/cloud-browsers-create) 和 [Start](/zh/api-reference/cloud-browsers-start) 接口分别创建、启动配置。旧的 `launch` 接口已返回 `410 CLOUD_BROWSER_LAUNCH_REMOVED`，不要调用仍封装该接口的 SDK 方法。
+先 Create 保存 profile，再 Start 启动。代理、Cookie、地区与指纹保存在 browserSettings；Start 允许空参数。launch 已移除，旧方法会在本地报错。列表和详情是摘要，不保证返回 browserSettings；列表支持 remark、status、region 和重复 id 过滤。
 
-创建或更新时保存 `browserSettings` 中的代理、地区、Cookie 和指纹设置；Start 发送 `{}`，或设置 `includeCdp`。未设置代理或地区时使用 GLOBAL。若已安装 SDK 的类型或方法仍要求在 Start 传代理，使用当前 HTTP 接口和 [会话示例](/zh/guides/cloud-browser-sessions)，不要依赖旧参数约定。
+```js
+import { setTimeout as delay } from 'node:timers/promises';
+import AdsCrawl from '../dist/esm/index.js';
 
-Start 默认尝试返回 `runtime.cdpBaseUrl` 供自动化连接，`runtime.connectUrl` 供配置所有者实时查看和人工操作。遇到登录或验证码时，暂停 Agent，人工通过 Live 完成后再重新读取页面继续。CDP 获取失败不代表浏览器启动失败，查询状态后重试 CDP endpoint，避免重复创建。
+const client = new AdsCrawl();
+const { id } = await client.cloudBrowsers.create({
+  remark: 'Agent workflow', browserSettings: { countryCode: 'GLOBAL' },
+});
+try {
+  const { runtime, cdpErrorCode } = await client.cloudBrowsers.start(id);
+  console.log({ id, status: runtime.status, cdpAvailable: Boolean(runtime.cdpBaseUrl), cdpErrorCode });
+  // Pass runtime.cdpBaseUrl to your CDP client when available.
+  // Open runtime.connectUrl privately as the profile owner for login or manual control.
+  // If CDP is unavailable, retry cdpEndpoint(id, runtime.sessionId), not start().
+} finally {
+  const end = Date.now() + 120_000;
+  let result = await client.cloudBrowsers.stop(id, { timeoutMs: 10_000 });
+  while (result.runtime.status !== 'stopped' && Date.now() < end) {
+    await delay(1000);
+    result = await client.cloudBrowsers.get(id, { timeoutMs: 10_000 });
+  }
+  if (result.runtime.status !== 'stopped') throw new Error(`Stop unconfirmed for ${id}; inspect the profile and retry stop.`);
+}
+```
 
-列表、详情、创建、更新、启动、停止和删除使用 API key；Live 使用配置所有者的登录会话。结束后调用 Stop。计费在首次接受停止请求时结束，运行名额在 `stopped` 后释放，`stopping` 需要有限轮询。
+runtime.cdpBaseUrl 可为空，cdpErrorCode 表示 CDP 签发失败，不代表浏览器未启动。可重新获取当前 session 的 CDP endpoint。runtime.connectUrl 供拥有者登录后查看和接管；Agent 遇到登录或验证码时暂停，人工完成后重新读取页面再继续。不要公开连接链接。Stop 可能返回 202/stopping，必须查询至 stopped；关闭 CDP 或 Live 不会停止实例。
+
+SDK 提供 Update/Delete、CDP endpoint、上传、下载列表及下载方法。文件操作需要在同一根 CDP WebSocket 上获取 AdsCrawl.getFileLease 并保持连接；上传最多 32 MiB，下载最多 128 MiB。详见 [CDP 文件指南](/zh/guides/cloud-browser-cdp-files) 和仓库 MIGRATION.md。
 
 ## 配置、超时和取消
 
@@ -261,19 +303,19 @@ import AdsCrawl from 'adscrawl';
 const client = new AdsCrawl({
   apiKey: process.env.ADSCRAWL_API_KEY,
   baseURL: 'https://api.adscrawl.net',
-  timeoutMs: 90_000,
+  timeoutMs: 160_000,
   // fetch: customFetch,
 });
 
 const controller = new AbortController();
 const result = await client.markdown(
   { url: 'https://www.adscrawl.net', timeoutMs: 60_000 }, // 服务端任务超时。
-  { timeoutMs: 75_000, signal: controller.signal }, // HTTP 超时 / 取消。
+  { timeoutMs: 100_000, signal: controller.signal }, // HTTP 超时 / 取消。
 );
 console.log(result);
 ```
 
-API 密钥默认取自 `ADSCRAWL_API_KEY`。API 源地址默认依次使用 `ADSCRAWL_BASE_URL`、`ADSCRAWL_API_URL`，然后是 `https://api.adscrawl.net`。HTTP 超时覆盖请求及其响应读取。普通调用默认 90 秒。旧的 `launch` 接口已移除；启动请求的 HTTP 超时应覆盖服务端启动等待时间。对于长时间任务，请将 HTTP 超时设置为大于服务端任务超时。
+API 密钥默认取自 `ADSCRAWL_API_KEY`。API 源地址默认依次使用 `ADSCRAWL_BASE_URL`、`ADSCRAWL_API_URL`，然后是 `https://api.adscrawl.net`。HTTP 超时覆盖请求及其响应读取。普通调用默认 160 秒。旧的 `launch` 接口已移除；启动请求的 HTTP 超时应覆盖服务端启动等待时间。对于长时间任务，请将 HTTP 超时设置为大于服务端任务超时。
 
 <Warning>
   取消或超时并不代表远端工作已停止。
