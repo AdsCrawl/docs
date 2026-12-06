@@ -48,7 +48,8 @@
                       "sdks/ruby",
                       "sdks/php",
                       "sdks/codex",
-                      "sdks/mcp"
+                      "sdks/mcp",
+                      "sdks/harness"
                     ]
                   }
                 ]
