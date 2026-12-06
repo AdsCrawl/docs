@@ -1,8 +1,8 @@
 ---
-name: adscrawl
-description: Read rendered pages, extract JSON, capture screenshots, or automate temporary and saved AdsCrawl browsers with CDP and Live human handoff.
+name: "adscrawl"
+description: "Read rendered pages, extract JSON, capture screenshots, or automate temporary and saved AdsCrawl browsers with CDP and Live human handoff."
 metadata:
-  mintlify-proj: adscrawl
+  mintlify-proj: "adscrawl"
   version: "2026-12-03"
 ---
 
@@ -43,7 +43,7 @@ Use `domcontentloaded` for ordinary pages, `load` when assets matter, and `netwo
 
 `maxAge` is in milliseconds. `maxAge: 0` bypasses snapshot reads; `storeInCache: false` also skips writes. The default capture budget is 120000 ms, with up to 30 extra seconds for delivery; use about 160 seconds for the HTTP client at that default. Requests including screenshots capture selected outputs from the same browser state. Including JSON costs 5 credits once per request; non-JSON outputs cost 1 credit per request. Accepted tasks can still be charged if execution fails.
 
-Reference: https://docs.adscrawl.net/api-reference/html
+Reference: [https://docs.adscrawl.net/api-reference/html](https://docs.adscrawl.net/api-reference/html)
 
 ## Screenshots are a two-request workflow
 
@@ -63,7 +63,7 @@ curl --fail -sS --max-time 30 "$image_url" --output page.png
 
 Set `fullPage: false` for viewport-only capture. A supplied `selector` takes precedence and targets the first match. Inspect the PNG for missing content. Anyone with its URL can view the image; account for that when the user requests a screenshot of sensitive content.
 
-Reference: https://docs.adscrawl.net/api-reference/screenshot
+Reference: [https://docs.adscrawl.net/api-reference/screenshot](https://docs.adscrawl.net/api-reference/screenshot)
 
 ## Persistent Cloud Browser: CDP + Live
 
@@ -80,11 +80,18 @@ Profile list/create/get/PATCH/DELETE/start/stop require an account API key. CDP 
 Up to four CDP connections share one session. For file inputs, call `Browser.getFileLease` on the WebSocket that will use the file, upload with that lease, then pass the returned remote path to CDP. Keep that WebSocket open; lease roots and paths belong to it. The file guide documents upload/download limits and cleanup.
 
 References:
-- https://docs.adscrawl.net/api-reference/cloud-browsers-create
-- https://docs.adscrawl.net/api-reference/cloud-browsers-start
-- https://docs.adscrawl.net/api-reference/cloud-browsers-cdp-endpoint
-- https://docs.adscrawl.net/guides/cloud-browser-cdp-files
-- https://docs.adscrawl.net/api-reference/cloud-browsers-stop
+
+- [https://docs.adscrawl.net/api-reference/cloud-browsers-create](https://docs.adscrawl.net/api-reference/cloud-browsers-create)
+- [https://docs.adscrawl.net/api-reference/cloud-browsers-start](https://docs.adscrawl.net/api-reference/cloud-browsers-start)
+- [https://docs.adscrawl.net/api-reference/cloud-browsers-cdp-endpoint](https://docs.adscrawl.net/api-reference/cloud-browsers-cdp-endpoint)
+- [https://docs.adscrawl.net/guides/cloud-browser-cdp-files](https://docs.adscrawl.net/guides/cloud-browser-cdp-files)
+- [https://docs.adscrawl.net/api-reference/cloud-browsers-stop](https://docs.adscrawl.net/api-reference/cloud-browsers-stop)
+
+## AdsCrawl Harness and site guides
+
+For multi-step coding-agent workflows, install the complete [adscrawl-harness skill](https://github.com/AdsCrawl/adscrawl-harness) and the separate Browser Harness engine. Follow the [installation and cleanup guide](https://docs.adscrawl.net/sdks/harness). Temporary sessions require data-token discovery and `BU_CDP_WS=webSocketDebuggerUrl`; do not assign the token-bearing HTTPS URL to `BU_CDP_URL`.
+
+Browse the [English Browser Skills directory](https://www.adscrawl.net/integrations/browser-skills/) or [中文目录](https://www.adscrawl.net/zh/integrations/browser-skills/). [Enable domain skills](https://docs.adscrawl.net/guides/browser-skills) by separately copying the pinned upstream files to `$BH_AGENT_WORKSPACE/domain-skills` and setting `BH_DOMAIN_SKILLS=1`. Prefer API or HTTP access when the source recommends it. The catalog is not a set of AdsCrawl-verified connectors; live Harness compatibility remains untested. Keep using adscrawl-browser or HTTP APIs for one-shot reads and screenshots.
 
 ## Temporary Remote CDP
 
@@ -92,18 +99,18 @@ Use `POST /cdp/sessions` for a temporary Chromium session. The response contains
 
 Reuse the session across related steps and delete it in a cleanup path with `DELETE /cdp/sessions/{sessionId}`. Temporary sessions do not inherit a saved Cloud Browser profile's cookies.
 
-Reference: https://docs.adscrawl.net/api-reference/cdp-sessions
+Reference: [https://docs.adscrawl.net/api-reference/cdp-sessions](https://docs.adscrawl.net/api-reference/cdp-sessions)
 
 ## Similar websites
 
 `POST /similar-sites` takes `url`, optional `limit` (maximum 20), `countryCode`, and `timeoutMs`. Results include nested `metadata`; validate returned matches. Follow this endpoint's own billing, refund and cache rules instead of assuming the HTML request price.
 
-Reference: https://docs.adscrawl.net/api-reference/similar-sites
+Reference: [https://docs.adscrawl.net/api-reference/similar-sites](https://docs.adscrawl.net/api-reference/similar-sites)
 
 ## MCP and failure handling
 
 The browser MCP endpoint is `https://api.adscrawl.net/mcp` with Streamable HTTP and secret `x-api-key`. Discover the current tools; `browser_open` → `browser_read` → `browser_close` uses a billed temporary session. Confirm `confirmed: true` after closing. MCP `browser_screenshot` publishes a public JPEG, distinct from HTTP screenshot's public PNG URL; obtain permission to publish before calling it.
 
-The separate `https://docs.adscrawl.net/mcp` searches documentation. It does not execute browser actions. For API changes, read the endpoint's current page through https://docs.adscrawl.net/llms.txt.
+The separate `https://docs.adscrawl.net/mcp` searches documentation. It does not execute browser actions. For API changes, read the endpoint's current page through [https://docs.adscrawl.net/llms.txt](https://docs.adscrawl.net/llms.txt).
 
 Check status and safe error codes. Fix invalid input on 400, authentication on 401, and plan/credits on 402. Check current state on lifecycle conflicts or timeout; lower concurrency on 429. A failed request does not prove a browser stopped. Never retry indefinitely or replace a failed route with an unintended direct connection.
