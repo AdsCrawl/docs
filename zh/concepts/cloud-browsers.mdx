@@ -1,10 +1,10 @@
 ---
 title: "Cloud Browsers：持久化、可复用的浏览器配置文件"
-sidebarTitle: "Cloud Browsers"
+sidebarTitle: "云浏览器"
 description: "保存浏览器配置文件，使 cookies、指纹和代理设置在会话之间持久化，随时启动、停止并反复使用。"
 ---
 
-Cloud browsers 是保存的浏览器配置文件，在多次会话之间保留其配置，包括视口、区域设置、指纹设置、cookies 和代理偏好。与临时的 Remote CDP 会话不同，云端浏览器配置文件在你停止运行实例后仍然存在。你可以稍后重新启动它，并准确恢复到之前的状态。这使得 cloud browsers 成为需要在多次访问中保持一致的浏览器身份的工作流的正确选择：账户管理、多会话抓取，或任何需要持久、可识别的浏览器身份的任务。
+Cloud browsers 是保存的浏览器配置文件，在多次会话之间保留其配置，包括视口、区域设置、指纹设置、cookies 和代理偏好。与临时的 Remote CDP 会话不同，云端浏览器配置文件在你停止运行实例后仍然存在。之后可再次启动并复用保存设置；登录有效期和会话撤销仍由目标网站决定。这使得 cloud browsers 成为需要在多次访问中保持一致的浏览器身份的工作流的正确选择：账户管理、多会话抓取，或任何需要持久、可识别的浏览器身份的任务。
 
 ## 生命周期状态
 
@@ -15,7 +15,7 @@ starting → running → stopping → stopped
 ```
 
 - **`starting`** 和 **`stopping`** 仍然占用你的运行配额，不是空闲槽位。
-- **`running`** 是唯一在 API 响应中包含 `connectUrl` 的状态。
+- **`running`** 状态下，查看器地址可用时会返回 `connectUrl`。
 - **`stopped`** 释放运行配额，同时保存的配置文件仍然保留。
 
 通过 `GET /cloud-browsers/:id` 轮询读取实际当前状态。请按 API 返回的原样显示 `runtime.status`，切勿在本地推断或缓存状态。
@@ -38,7 +38,7 @@ starting → running → stopping → stopped
 
 ## 打开交互式查看器
 
-当云端浏览器处于 `running` 状态时，`runtime.connectUrl` 字段包含一个 URL，你可以直接在自己的浏览器中打开，实时查看和交互远程会话。此 URL 指向实时浏览器查看器，需要配置文件所有者的**会话 cookie**，仅 API key 无法获取查看器访问权限。
+当云端浏览器处于 `running` 状态且 `runtime.connectUrl` 可用时，你可以在自己的浏览器中打开该 URL，实时查看和交互远程会话。此 URL 指向实时浏览器查看器，需要配置文件所有者的**会话 cookie**，仅 API key 无法获取查看器访问权限。
 
 <Warning>
   **关闭查看器标签页不会停止计费。** 浏览器会继续运行并消耗积分，直到你显式调用 `POST /cloud-browsers/:id/stop`。使用完毕后，请务必通过 API 或 dashboard 停止浏览器。
@@ -61,6 +61,8 @@ curl --fail-with-body -sS --max-time 200 \
   -H 'Content-Type: application/json' --data '{}'
 ```
 
+Start 会等待浏览器达到 `running` 状态后返回 `200`。如果请求超时或连接中断，先通过 `GET /cloud-browsers/:id` 检查实际状态，再决定是否重试。
+
 旧的 `POST /cloud-browsers/launch` 已移除，返回 `410 CLOUD_BROWSER_LAUNCH_REMOVED`。请分别调用 Create 和 Start。
 
 ### CDP 自动化与 Live 人工接管
@@ -73,7 +75,7 @@ curl --fail-with-body -sS --max-time 200 \
 
 ## 保存设置与认证
 
-列表、详情、创建、更新、启动、停止和删除配置接口使用 `x-api-key`。Live 查看器需要配置所有者的登录会话。CDP endpoint 与文件传输接口支持 API key 或同一账户的 Session 认证。
+列表、详情、创建、更新、启动、停止和删除配置接口需要有效账号 API Key，通过 `x-api-key` 发送；仅控制台 Cookie 或会话 JWT 会返回 HTTP 401。Live 查看器需要配置所有者的登录会话。CDP endpoint 与文件传输接口支持 API key 或同一账户的 Session 认证。
 
 在创建或更新时保存 `browserSettings.countryCode` 或 `browserSettings.proxy`。Start 使用 `{}` 复用配置，可选传入 `includeCdp`，以及与当前 API key 匹配的 `apiKeyId`。临时代理等覆盖字段不会修改保存的配置。自定义代理的用户名和密码使用独立字段。
 

@@ -20,6 +20,14 @@ AdsCrawl SDKs fetch rendered HTML, Markdown, extracted JSON and screenshots, and
 | Ruby | `gem install adscrawl` | Ruby 3.1+ | [Ruby](/sdks/ruby) |
 | PHP | `composer require adscrawl/adscrawl` | PHP 8.1+, cURL + JSON | [PHP](/sdks/php) |
 
+## Core capabilities
+
+- **Rendered content and screenshots:** fetch HTML, Markdown or extracted JSON, and capture PNG screenshots.
+- **Structured extraction:** request JSON extraction with a prompt and schema, or extract SPA data with selectors, network responses and built-in templates.
+- **Remote CDP sessions:** create temporary browser sessions and connect your Playwright, Puppeteer or other CDP client.
+- **Saved cloud browsers:** create reusable profiles, start and stop sessions, and retain saved settings and cookies. Target websites still control login expiry.
+- **Proxy and fingerprint settings:** use custom proxies or managed country routing, and configure browser fingerprints.
+
 ## Current API behavior
 
 - JSON extraction returns a page-dependent object. The old article method is a deprecated alias, without guaranteed title or textContent fields.
@@ -97,6 +105,7 @@ echo $client->markdown(['url' => 'https://example.com']);
 
 ## Next steps
 
+- [MCP server](/sdks/mcp): connect an MCP client to AdsCrawl browser tools.
 - [Codex plugin](/sdks/codex): MCP connection, fallback CLI and installation refresh.
 - [Cloud browser sessions](/guides/cloud-browser-sessions): automation and Live human handoff.
 - [CDP file transfers](/guides/cloud-browser-cdp-files): upload/download leases and limits.
