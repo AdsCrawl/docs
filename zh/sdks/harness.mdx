@@ -26,13 +26,18 @@ AdsCrawl Harness 是一个 Agent Skill，通过 CDP 将开源 Browser Harness �
 选择对应 Agent 的路径。符号链接让仓库与 Skill 保持同步；如果目标已存在，先检查，不要直接替换。
 
 ```bash
+set -e
 git clone https://github.com/AdsCrawl/adscrawl-harness.git
 cd adscrawl-harness
 # Codex: install the complete directory, including scripts and references.
 mkdir -p "$HOME/.agents/skills"
+test ! -e "$HOME/.agents/skills/adscrawl-harness"
+test ! -L "$HOME/.agents/skills/adscrawl-harness"
 ln -s "$PWD/skills" "$HOME/.agents/skills/adscrawl-harness"
 # Claude Code: use ~/.claude/skills instead.
 # mkdir -p "$HOME/.claude/skills"
+# test ! -e "$HOME/.claude/skills/adscrawl-harness"
+# test ! -L "$HOME/.claude/skills/adscrawl-harness"
 # ln -s "$PWD/skills" "$HOME/.claude/skills/adscrawl-harness"
 ```
 

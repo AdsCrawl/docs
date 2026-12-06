@@ -26,13 +26,18 @@ These are separate components. Keep SKILL.md, references/ and scripts/ together;
 Choose the path for your agent. The symlink keeps the repository and skill in sync; if the destination exists, review it instead of replacing it.
 
 ```bash
+set -e
 git clone https://github.com/AdsCrawl/adscrawl-harness.git
 cd adscrawl-harness
 # Codex: install the complete directory, including scripts and references.
 mkdir -p "$HOME/.agents/skills"
+test ! -e "$HOME/.agents/skills/adscrawl-harness"
+test ! -L "$HOME/.agents/skills/adscrawl-harness"
 ln -s "$PWD/skills" "$HOME/.agents/skills/adscrawl-harness"
 # Claude Code: use ~/.claude/skills instead.
 # mkdir -p "$HOME/.claude/skills"
+# test ! -e "$HOME/.claude/skills/adscrawl-harness"
+# test ! -L "$HOME/.claude/skills/adscrawl-harness"
 # ln -s "$PWD/skills" "$HOME/.claude/skills/adscrawl-harness"
 ```
 

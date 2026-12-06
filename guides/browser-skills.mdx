@@ -16,14 +16,16 @@ Browser Skills are site-specific notes from the open-source Browser Harness proj
 The CLI package and browser-use skill install do not include domain-skills. Clone the pinned source, copy the full directory and keep the MIT license. This example uses a dedicated workspace and does not overwrite an existing domain-skills folder. If the destination exists, review it before updating.
 
 ```bash
+set -e
 # Use a new checkout and a dedicated workspace; keep existing workspaces intact.
 git clone https://github.com/browser-use/browser-harness.git browser-harness-domain-source
 git -C browser-harness-domain-source checkout 83bd7548823fd9fee65463014a79c35ff338ec3d
 export BH_AGENT_WORKSPACE="$HOME/.config/adscrawl-harness/domain-workspace"
 mkdir -p "$BH_AGENT_WORKSPACE"
 # Stop and review if this destination already exists.
-test ! -e "$BH_AGENT_WORKSPACE/domain-skills" && \
-  cp -R browser-harness-domain-source/agent-workspace/domain-skills "$BH_AGENT_WORKSPACE/domain-skills"
+test ! -e "$BH_AGENT_WORKSPACE/domain-skills"
+test ! -L "$BH_AGENT_WORKSPACE/domain-skills"
+cp -R browser-harness-domain-source/agent-workspace/domain-skills "$BH_AGENT_WORKSPACE/domain-skills"
 cp browser-harness-domain-source/LICENSE "$BH_AGENT_WORKSPACE/browser-harness-LICENSE"
 export BH_DOMAIN_SKILLS=1
 ```
