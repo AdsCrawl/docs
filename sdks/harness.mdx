@@ -1,0 +1,135 @@
+---
+title: "AdsCrawl Harness"
+description: "Install the Agent Skill and Browser Harness engine, discover AdsCrawl CDP endpoints and clean up sessions."
+keywords: ["AdsCrawl Harness","CDP","Agent Skill","Browser Harness"]
+---
+
+AdsCrawl Harness is an Agent Skill that connects the open-source Browser Harness engine to an AdsCrawl-hosted browser over CDP. Use it for multi-page navigation, clicks and form input, with optional site-specific guides. For one-page reads or screenshots, use adscrawl-browser or the HTTP API.
+
+## Before you start
+
+- A coding agent that supports local skills, Git, uv, and Python. The helper requires Python 3.9+; install the engine with Python 3.12.
+- An AdsCrawl API key in ADSCRAWL_API_KEY and available account credits. Keep credentials and signed CDP URLs private.
+
+You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). For Claude Code, the personal skill directory is [~/.claude/skills](https://code.claude.com/docs/en/skills); use ~/.agents/skills for Codex. Keep the complete skills directory.
+
+<Note>
+This integration has not been live-tested against AdsCrawl. Validate the handshake and worker policy before production use.
+</Note>
+
+## Install the skill and engine
+
+These are separate components. Keep SKILL.md, references/ and scripts/ together; do not copy SKILL.md alone.
+
+### Install the complete skill
+
+Choose the path for your agent. The symlink keeps the repository and skill in sync; if the destination exists, review it instead of replacing it.
+
+```bash
+set -e
+git clone https://github.com/AdsCrawl/adscrawl-harness.git
+cd adscrawl-harness
+# Codex: install the complete directory, including scripts and references.
+mkdir -p "$HOME/.agents/skills"
+test ! -e "$HOME/.agents/skills/adscrawl-harness"
+test ! -L "$HOME/.agents/skills/adscrawl-harness"
+ln -s "$PWD/skills" "$HOME/.agents/skills/adscrawl-harness"
+# Claude Code: use ~/.claude/skills instead.
+# mkdir -p "$HOME/.claude/skills"
+# test ! -e "$HOME/.claude/skills/adscrawl-harness"
+# test ! -L "$HOME/.claude/skills/adscrawl-harness"
+# ln -s "$PWD/skills" "$HOME/.claude/skills/adscrawl-harness"
+```
+
+### Install Browser Harness
+
+Run with uv installed. Restart your agent session and confirm that adscrawl-harness is available. This installation does not include domain-skills files.
+
+```bash
+uv tool install --python 3.12 browser-harness
+```
+
+### Confirm the skill is available
+
+Start a new agent session, ask it to locate adscrawl-harness and verify that it can read the bundled reference and Python helper. Set ADSCRAWL_API_KEY through your secret mechanism before creating a session.
+
+## Connect to AdsCrawl
+
+The AdsCrawl + Harness handshake has not been live-tested. Start with a small, authorized check before production use.
+
+### Discover the WebSocket endpoint
+
+POST /cdp/sessions returns an HTTPS cdpBaseUrl with a data token. The bundled helper calls /cdp/sessions/{sessionId}/json/version with that token and exports webSocketDebuggerUrl as BU_CDP_WS. The data token is not your API key. Do not use BU_CDP_URL with the token-bearing HTTPS URL.
+
+```bash
+# Bash; run from the adscrawl-harness repository after setting ADSCRAWL_API_KEY.
+set -euo pipefail
+umask 077
+TASK_STATE=$(mktemp -d)
+STATE_FILE="$TASK_STATE/session.json"
+ENV_FILE="$TASK_STATE/cdp.env"
+export BU_NAME="adscrawl-$(basename "$TASK_STATE")"
+unset BU_CDP_URL BU_BROWSER_ID BROWSER_USE_API_KEY
+cleanup() {
+  # --reload stops this named local daemon. It does not stop AdsCrawl billing.
+  browser-harness --reload >/dev/null 2>&1 || true
+  if [ -f "$STATE_FILE" ]; then
+    python3 skills/scripts/cdp_session.py --state-file "$STATE_FILE" delete --export-env "$ENV_FILE" || {
+      echo "Cleanup unconfirmed. Keep the private state and retry DELETE." >&2
+      return 1
+    }
+  fi
+  rm -f "$ENV_FILE"
+  rmdir "$TASK_STATE"
+}
+trap cleanup EXIT
+python3 skills/scripts/cdp_session.py --state-file "$STATE_FILE" create --country GLOBAL --export-env "$ENV_FILE"
+# Read the secret as data, without printing or evaluating it as shell code.
+BU_CDP_WS=$(python3 - "$ENV_FILE" <<'PY'
+import pathlib, sys
+line = pathlib.Path(sys.argv[1]).read_text().strip()
+key, value = line.split("=", 1)
+assert key == "BU_CDP_WS" and value.startswith("wss://")
+print(value)
+PY
+)
+export BU_CDP_WS
+BH_IPC_TIMEOUT=60 browser-harness <<'PY'
+print(list_tabs())
+PY
+# Let your agent reuse an existing tab with switch_tab before further work.
+# EXIT triggers DELETE; a timeout without a state file needs account-side reconciliation.
+```
+
+### Reuse tabs and confirm cleanup
+
+Start with list_tabs and switch_tab. new_tab / Target.createTarget compatibility is unverified. Always DELETE the temporary session when work ends. A disconnected WebSocket or closed Live viewer does not stop billing. If create times out without returning a session ID, reconcile active sessions in the account before retrying.
+
+### Use a saved profile when needed
+
+Start an existing Cloud Browser with POST /cloud-browsers/{id}/start. Once running, runtime.cdpBaseUrl, when present, is already a wss:// URL for BU_CDP_WS. Stop through the official stop endpoint and confirm runtime.status=stopped. Temporary CDP sessions do not inherit profile cookies.
+
+## Choose the right workflow
+
+| Task | Use |
+| --- | --- |
+| One-page HTML, Markdown, JSON or screenshot | adscrawl-browser or the HTTP API |
+| Multi-step temporary interaction | Harness with Remote CDP |
+| Saved cookies and Live handoff | Harness with a saved Cloud Browser profile |
+| Official MCP tool loop | AdsCrawl MCP: browser_open to browser_close |
+
+## Live handoff and compatibility
+
+Use a saved Cloud Browser profile for authorized cookies and Live observation. Pause at login or verification, share the Live link privately, and continue after the user finishes.
+
+- Browser Harness is maintained by Browser Use under MIT. AdsCrawl maintains this integration independently; it is not an official Browser Use product or a Browser Use Cloud connection.
+- Do not configure BU_BROWSER_ID or BROWSER_USE_API_KEY, or call start_remote_daemon / stop_remote_daemon for this integration. AdsCrawl file leases are separate; Harness upload/download compatibility is unverified.
+
+AdsCrawl MCP at https://api.adscrawl.net/mcp and documentation search at https://docs.adscrawl.net/mcp are separate services. browser-harness-mcp is not AdsCrawl MCP. Remote CDP pricing must be checked in current Billing & Usage; do not infer it from Cloud Browser prices.
+
+<Columns cols={2}>
+  <Card title="Browser Skills" href="/guides/browser-skills">Install the optional site guides.</Card>
+  <Card title="GitHub" href="https://github.com/AdsCrawl/adscrawl-harness">Source, reference and session helper.</Card>
+</Columns>
+
+[Remote CDP](/concepts/remote-cdp) · [Cloud Browser](/guides/cloud-browser-sessions) · [CDP file transfers](/guides/cloud-browser-cdp-files)
