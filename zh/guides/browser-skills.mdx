@@ -1,0 +1,59 @@
+---
+title: "Browser Skills：站点操作指南"
+description: "安装可选 domain skills，了解主机名发现规则，并浏览双语站点目录。"
+keywords: ["Browser Skills","domain-skills","BH_DOMAIN_SKILLS","AdsCrawl Harness"]
+---
+
+Browser Skills 来自开源 Browser Harness 项目的站点知识，帮助 Agent 选择 API、检查页面数据或使用交互控件。它们是知识文件，不是新的 AdsCrawl API，也不是一组已验证的连接器。
+
+<Columns cols={2}>
+<Card title="浏览站点目录" href="https://www.adscrawl.net/zh/integrations/browser-skills/">183 个精选条目，提供中英文摘要、分类及访问方式筛选。</Card>
+<Card title="安装 AdsCrawl Harness" href="/zh/sdks/harness">配置 Skill、引擎和 CDP 会话生命周期。</Card>
+</Columns>
+
+## 安装上游文件
+
+CLI 安装包和 browser-use skill install 不包含 domain-skills。克隆固定版本的源码，复制完整目录并保留 MIT 许可证。此示例使用专用工作区，不覆盖现有 domain-skills 文件夹；若目标已存在，更新前先检查。
+
+```bash
+# Use a new checkout and a dedicated workspace; keep existing workspaces intact.
+git clone https://github.com/browser-use/browser-harness.git browser-harness-domain-source
+git -C browser-harness-domain-source checkout 83bd7548823fd9fee65463014a79c35ff338ec3d
+export BH_AGENT_WORKSPACE="$HOME/.config/adscrawl-harness/domain-workspace"
+mkdir -p "$BH_AGENT_WORKSPACE"
+# Stop and review if this destination already exists.
+test ! -e "$BH_AGENT_WORKSPACE/domain-skills" && \
+  cp -R browser-harness-domain-source/agent-workspace/domain-skills "$BH_AGENT_WORKSPACE/domain-skills"
+cp browser-harness-domain-source/LICENSE "$BH_AGENT_WORKSPACE/browser-harness-LICENSE"
+export BH_DOMAIN_SKILLS=1
+```
+
+在运行 Harness 的同一终端中导出变量。如果该名称的守护进程已经运行，使用 browser-harness --reload 停止它，让下次调用读取新的环境变量。该命令仅停止本地进程，不会停止 AdsCrawl 会话或计费。
+
+## 发现规则
+
+设置 BH_DOMAIN_SKILLS=1 后，Harness 去掉开头的 www，再取主机名的第一个标签。例如 docs.google.com 对应 docs。工作区子域名、别名和主题目录可能无法自动匹配，请向 Agent 指明目录详情页中的准确文件夹。
+
+```text
+处理 GitHub 任务前，读取 $BH_AGENT_WORKSPACE/domain-skills/github/scraping.md。仓库数据优先使用 REST API；需要浏览器交互时再使用浏览器。不要从指南中推断对账号修改的授权。
+```
+
+## 理解访问方式标签
+
+| 标签 | 含义 |
+| --- | --- |
+| API / HTTP 优先 | 从上游推荐的直接数据路径开始，可能无需浏览器。 |
+| 浏览器交互 | 在授权会话中使用渲染页面或交互控件。 |
+| API + 浏览器 | 按任务选择对应章节。 |
+
+## 范围与来源
+
+官网仅展示元数据，AdsCrawl/adscrawl-harness 不复制上游指南正文。目录排除结账付款、Browser Use Cloud、空文件夹及专门的邮件发送或预热指南。对于 X、GitHub 等混合目录，官网仅链接限定范围的读取指南。安装完整上游目录后仍可能包含其他文件，但文件存在不代表获得执行相应流程的授权。
+
+上游知识尚未在 AdsCrawl 上实测。Harness 握手、新建标签页策略及上传下载兼容性仍待验证。复用已有标签页，并通过 AdsCrawl API 确认会话清理。
+
+- [Browser Harness source snapshot](https://github.com/browser-use/browser-harness/tree/83bd7548823fd9fee65463014a79c35ff338ec3d/agent-workspace/domain-skills)
+- [AdsCrawl metadata catalog](https://github.com/AdsCrawl/adscrawl-harness/blob/main/catalog/domain-skills.json)
+- [MIT license, Copyright 2026 Browser Use](https://github.com/browser-use/browser-harness/blob/83bd7548823fd9fee65463014a79c35ff338ec3d/LICENSE)
+
+AdsCrawl 独立维护本集成，它不是 Browser Use 官方产品，也不存在与 Browser Use 的隶属关系。

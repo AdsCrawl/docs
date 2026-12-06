@@ -1,0 +1,130 @@
+---
+title: "AdsCrawl Harness"
+description: "安装 Agent Skill 和 Browser Harness 引擎，发现 AdsCrawl CDP 地址并正确结束会话。"
+keywords: ["AdsCrawl Harness","CDP","Agent Skill","Browser Harness"]
+---
+
+AdsCrawl Harness 是一个 Agent Skill，通过 CDP 将开源 Browser Harness 引擎连接到 AdsCrawl 托管浏览器。适用于跨页面导航、点击和表单输入，也可按需加载站点操作指南。单次网页读取或截图使用 adscrawl-browser 或 HTTP API。
+
+## 开始前
+
+- 支持本地 Skills 的编程 Agent，以及 Git、uv 和 Python。会话助手要求 Python 3.9+，引擎安装示例使用 Python 3.12。
+- 通过 ADSCRAWL_API_KEY 提供 AdsCrawl API Key，并确保账号有可用积分。妥善保管密钥和带签名的 CDP 地址。
+
+需要 Git 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。Claude Code 的个人 Skill 目录为 [~/.claude/skills](https://code.claude.com/docs/en/skills)，Codex 使用 ~/.agents/skills。保留完整 skills 目录。
+
+<Note>
+此集成尚未在 AdsCrawl 上进行真实连接测试。正式使用前请验证握手和 worker 策略。
+</Note>
+
+## 安装 Skill 和引擎
+
+这是两个独立组件。保留完整的 SKILL.md、references/ 和 scripts/，不要只复制入口文件。
+
+### 安装完整 Skill
+
+选择对应 Agent 的路径。符号链接让仓库与 Skill 保持同步；如果目标已存在，先检查，不要直接替换。
+
+```bash
+git clone https://github.com/AdsCrawl/adscrawl-harness.git
+cd adscrawl-harness
+# Codex: install the complete directory, including scripts and references.
+mkdir -p "$HOME/.agents/skills"
+ln -s "$PWD/skills" "$HOME/.agents/skills/adscrawl-harness"
+# Claude Code: use ~/.claude/skills instead.
+# mkdir -p "$HOME/.claude/skills"
+# ln -s "$PWD/skills" "$HOME/.claude/skills/adscrawl-harness"
+```
+
+### 安装 Browser Harness
+
+先安装 uv。随后重启 Agent 会话，确认已识别 adscrawl-harness。此安装不包含 domain-skills 文件。
+
+```bash
+uv tool install --python 3.12 browser-harness
+```
+
+### 确认 Skill 已加载
+
+开启新的 Agent 会话，让它定位 adscrawl-harness，并确认可以读取附带的参考文档和 Python 助手。创建会话前，通过密钥管理机制设置 ADSCRAWL_API_KEY。
+
+## 连接 AdsCrawl
+
+AdsCrawl 与 Harness 的真实握手尚未实测。正式使用前，先进行一次小范围的授权验证。
+
+### 发现 WebSocket 连接地址
+
+POST /cdp/sessions 返回携带数据令牌的 HTTPS cdpBaseUrl。仓库助手使用该令牌调用 /cdp/sessions/{sessionId}/json/version，并将 webSocketDebuggerUrl 导出为 BU_CDP_WS。数据令牌不是 API Key，不要把带令牌的 HTTPS 地址写入 BU_CDP_URL。
+
+```bash
+# Bash; run from the adscrawl-harness repository after setting ADSCRAWL_API_KEY.
+set -euo pipefail
+umask 077
+TASK_STATE=$(mktemp -d)
+STATE_FILE="$TASK_STATE/session.json"
+ENV_FILE="$TASK_STATE/cdp.env"
+export BU_NAME="adscrawl-$(basename "$TASK_STATE")"
+unset BU_CDP_URL BU_BROWSER_ID BROWSER_USE_API_KEY
+cleanup() {
+  # --reload stops this named local daemon. It does not stop AdsCrawl billing.
+  browser-harness --reload >/dev/null 2>&1 || true
+  if [ -f "$STATE_FILE" ]; then
+    python3 skills/scripts/cdp_session.py --state-file "$STATE_FILE" delete --export-env "$ENV_FILE" || {
+      echo "Cleanup unconfirmed. Keep the private state and retry DELETE." >&2
+      return 1
+    }
+  fi
+  rm -f "$ENV_FILE"
+  rmdir "$TASK_STATE"
+}
+trap cleanup EXIT
+python3 skills/scripts/cdp_session.py --state-file "$STATE_FILE" create --country GLOBAL --export-env "$ENV_FILE"
+# Read the secret as data, without printing or evaluating it as shell code.
+BU_CDP_WS=$(python3 - "$ENV_FILE" <<'PY'
+import pathlib, sys
+line = pathlib.Path(sys.argv[1]).read_text().strip()
+key, value = line.split("=", 1)
+assert key == "BU_CDP_WS" and value.startswith("wss://")
+print(value)
+PY
+)
+export BU_CDP_WS
+BH_IPC_TIMEOUT=60 browser-harness <<'PY'
+print(list_tabs())
+PY
+# Let your agent reuse an existing tab with switch_tab before further work.
+# EXIT triggers DELETE; a timeout without a state file needs account-side reconciliation.
+```
+
+### 复用标签页并确认清理
+
+从 list_tabs 和 switch_tab 开始。new_tab / Target.createTarget 的兼容性尚未验证。工作结束后必须 DELETE 临时会话；断开 WebSocket 或关闭 Live 不会停止计费。若创建超时且未返回会话 ID，重试前先在账号中核对仍在运行的会话。
+
+### 需要时使用保存的配置
+
+通过 POST /cloud-browsers/{id}/start 启动现有 Cloud Browser。运行后，若返回 runtime.cdpBaseUrl，它已是可用于 BU_CDP_WS 的 wss:// 地址。通过官方 stop 接口停止，并确认 runtime.status=stopped。临时 CDP 会话不会继承配置中的 Cookie。
+
+## 选择合适的工作流
+
+| 任务 | 使用方式 |
+| --- | --- |
+| 单次 HTML、Markdown、JSON 或截图 | adscrawl-browser 或 HTTP API |
+| 多步临时交互 | Harness + Remote CDP |
+| 保存 Cookie 与 Live 人工接管 | Harness + Cloud Browser 配置 |
+| 官方 MCP 工具循环 | AdsCrawl MCP：browser_open 到 browser_close |
+
+## Live 接管与兼容性
+
+使用保存的 Cloud Browser 配置复用授权 Cookie，并通过 Live 观察操作。遇到登录或验证时暂停，私下提供 Live 链接，待用户完成后继续。
+
+- Browser Harness 由 Browser Use 维护，采用 MIT 许可。AdsCrawl 独立维护本集成，它不是 Browser Use 官方产品，也不连接 Browser Use Cloud。
+- 本集成不配置 BU_BROWSER_ID、BROWSER_USE_API_KEY，也不调用 start_remote_daemon / stop_remote_daemon。AdsCrawl 文件租约属于独立机制，Harness 上传下载兼容性尚未验证。
+
+https://api.adscrawl.net/mcp 的 AdsCrawl MCP 与 https://docs.adscrawl.net/mcp 的文档搜索是独立服务，browser-harness-mcp 也不是 AdsCrawl MCP。Remote CDP 价格请查看当前账单与用量，不要套用 Cloud Browser 的价格。
+
+<Columns cols={2}>
+  <Card title="Browser Skills" href="/zh/guides/browser-skills">安装可选的站点指南。</Card>
+  <Card title="GitHub" href="https://github.com/AdsCrawl/adscrawl-harness">源码、参考文档与会话助手。</Card>
+</Columns>
+
+[Remote CDP](/zh/concepts/remote-cdp) · [Cloud Browser](/zh/guides/cloud-browser-sessions) · [CDP 文件传输](/zh/guides/cloud-browser-cdp-files)

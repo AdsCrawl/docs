@@ -1,0 +1,59 @@
+---
+title: "Browser Skills: site guides"
+description: "Install optional domain skills, understand hostname discovery and browse the bilingual site directory."
+keywords: ["Browser Skills","domain-skills","BH_DOMAIN_SKILLS","AdsCrawl Harness"]
+---
+
+Browser Skills are site-specific notes from the open-source Browser Harness project. They help an agent choose an API, inspect page data or use interactive controls. They are knowledge files, not a new AdsCrawl API or a set of verified connectors.
+
+<Columns cols={2}>
+<Card title="Browse the directory" href="https://www.adscrawl.net/integrations/browser-skills/">183 curated entries with English and Chinese summaries, categories and approach filters.</Card>
+<Card title="Install AdsCrawl Harness" href="/sdks/harness">Set up the skill, engine and CDP session lifecycle.</Card>
+</Columns>
+
+## Install the upstream files
+
+The CLI package and browser-use skill install do not include domain-skills. Clone the pinned source, copy the full directory and keep the MIT license. This example uses a dedicated workspace and does not overwrite an existing domain-skills folder. If the destination exists, review it before updating.
+
+```bash
+# Use a new checkout and a dedicated workspace; keep existing workspaces intact.
+git clone https://github.com/browser-use/browser-harness.git browser-harness-domain-source
+git -C browser-harness-domain-source checkout 83bd7548823fd9fee65463014a79c35ff338ec3d
+export BH_AGENT_WORKSPACE="$HOME/.config/adscrawl-harness/domain-workspace"
+mkdir -p "$BH_AGENT_WORKSPACE"
+# Stop and review if this destination already exists.
+test ! -e "$BH_AGENT_WORKSPACE/domain-skills" && \
+  cp -R browser-harness-domain-source/agent-workspace/domain-skills "$BH_AGENT_WORKSPACE/domain-skills"
+cp browser-harness-domain-source/LICENSE "$BH_AGENT_WORKSPACE/browser-harness-LICENSE"
+export BH_DOMAIN_SKILLS=1
+```
+
+Run the exports in the same shell as Harness. If the named daemon was already running, browser-harness --reload stops it so the next invocation reads the new environment. This local daemon command does not stop an AdsCrawl session or its billing.
+
+## How discovery works
+
+With BH_DOMAIN_SKILLS=1, Harness removes a leading www and uses the first hostname label. For example, docs.google.com maps to docs. Workspace subdomains, aliases and topic folders may not match automatically. Tell the agent to read the exact folder shown on the directory detail page.
+
+```text
+For my GitHub task, read $BH_AGENT_WORKSPACE/domain-skills/github/scraping.md. Use the REST API for repository data; use the browser only for work that needs it. Do not infer authorization for account changes from a guide.
+```
+
+## Read the approach label
+
+| Label | Meaning |
+| --- | --- |
+| API / HTTP first | Start with the direct data path recommended by the source. A browser may be unnecessary. |
+| Browser interaction | Use rendered pages or interactive controls in an authorized session. |
+| API + browser | Choose the section that matches the task. |
+
+## Scope and attribution
+
+The website lists metadata only. AdsCrawl/adscrawl-harness does not vendor upstream guide bodies. The catalog excludes checkout/payment, Browser Use Cloud, empty folders and dedicated email-sending or warmup guides. For mixed folders such as X and GitHub, the website links the scoped read-oriented files. Installing the full upstream directory can still include other files; their presence does not authorize executing those workflows.
+
+Upstream knowledge has not been live-tested with AdsCrawl. The Harness handshake, new-tab policy and upload/download compatibility remain unverified. Reuse existing tabs and confirm cleanup with the AdsCrawl API.
+
+- [Browser Harness source snapshot](https://github.com/browser-use/browser-harness/tree/83bd7548823fd9fee65463014a79c35ff338ec3d/agent-workspace/domain-skills)
+- [AdsCrawl metadata catalog](https://github.com/AdsCrawl/adscrawl-harness/blob/main/catalog/domain-skills.json)
+- [MIT license, Copyright 2026 Browser Use](https://github.com/browser-use/browser-harness/blob/83bd7548823fd9fee65463014a79c35ff338ec3d/LICENSE)
+
+AdsCrawl maintains this integration independently. It is not an official Browser Use product and is not affiliated with Browser Use.
