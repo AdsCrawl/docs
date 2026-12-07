@@ -199,7 +199,7 @@ Create a new dedicated CDP session. The server starts a Chromium instance, appli
 | `201`  | Session created successfully. |
 | `400`  | Invalid managed region, custom proxy, or random User-Agent parameters. |
 | `401`  | Missing or invalid `x-api-key`. |
-| `429`  | The API key has reached its concurrent CDP session limit. |
+| `429`  | A rate limit or the shared account execution limit has been reached. |
 | `502`  | The browser backend rejected the payload, returned an oversized result, or failed to start the browser. |
 | `503`  | Total capacity exceeded, or the browser backend is unavailable. |
 | `504`  | Session startup or queue timeout. |

@@ -57,7 +57,7 @@ The API uses standard HTTP response codes.
 | `404` | Not found | The requested profile or session does not exist. |
 | `409` | Conflict | Cloud browser concurrency limit reached (`CLOUD_BROWSER_CONCURRENCY_LIMIT`). |
 | `422` | Unprocessable | Content selector not found or readability extraction failed. |
-| `429` | Too many requests | Rate limit or per-key session limit exceeded. Back off with exponential backoff. |
+| `429` | Too many requests | Rate limit or shared account execution limit exceeded. Back off with exponential backoff. |
 | `502` | Bad gateway | Proxy unreachable or the target server returned an error. |
 | `503` | Service unavailable | Runtime or managed proxy temporarily unavailable (`CDP_WORKER_UNAVAILABLE`, `DYNAMIC_PROXY_NOT_CONFIGURED`). |
 | `504` | Gateway timeout | Navigation or proxy connection timed out. |

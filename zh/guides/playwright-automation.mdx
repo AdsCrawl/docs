@@ -154,7 +154,7 @@ requests.delete(
 
 ## 会话限制和 429 错误
 
-每个 API 密钥有最大并发 CDP 会话数限制。达到限制后尝试创建新会话将返回 `429`：
+临时 Remote CDP 会话与 API 任务共享账号执行并发，所有 API Key 共用上限（Free 2、Hobby 10、Starter 30、Pro 80）。达到限制后尝试创建新会话将返回 `429`：
 
 ```json
 {
