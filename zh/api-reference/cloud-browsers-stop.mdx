@@ -12,7 +12,7 @@ keywords:
 ---
 
 <Warning>
-  **关闭查看器标签页不会停止浏览器。** 务必调用 `POST /cloud-browsers/{id}/stop` 来结束会话并停止计费。按每开始一分钟 1 积分计费，首次接受 stop 时停止计费；运行名额在确认 stopped 后才释放。
+  **关闭查看器标签页不会停止浏览器。** 务必调用 `POST /cloud-browsers/{id}/stop` 来结束会话并停止计费。每开始一分钟 20 积分，从就绪到停止并释放资源计费；确认 stopped 后释放运行名额。
 </Warning>
 
 停止活动会话并保留已保存配置。发送 POST，请求不带 body。
@@ -43,4 +43,4 @@ curl -X POST "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID/stop" -H "x-ap
 
 所有请求使用 `https://api.adscrawl.net`，并在 `x-api-key` 请求头中提供有效的账号 API Key。仅提供控制台 Cookie 或会话 JWT 会返回 HTTP 401。运行示例前设置 `ADSCRAWL_API_KEY`；操作单个配置时，将 `BROWSER_ID` 设为创建或列表接口返回的 UUID。
 
-从浏览器就绪到首次接受停止按每开始一分钟 1 credit 计费。计费在停止首次被接受时结束；运行名额在确认 stopped 后才释放。202 表示另一个停止正在执行，需轮询详情；409 CDP_SESSION_STARTING 应等待后再次停止；409 CLOUD_BROWSER_SESSION_RECOVERY_REQUIRED 需携配置 ID 和 traceId 联系支持。503 / 500 表示无法确认停止，名额仍被占用，查询状态后稍后重试。
+从浏览器就绪到停止并释放资源，每开始一分钟 20 积分；确认 stopped 后释放运行名额。202 表示另一个停止正在执行，需轮询详情；409 CDP_SESSION_STARTING 应等待后再次停止；409 CLOUD_BROWSER_SESSION_RECOVERY_REQUIRED 需携配置 ID 和 traceId 联系支持。503 / 500 表示无法确认停止，名额仍被占用，查询状态后稍后重试。

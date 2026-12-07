@@ -196,4 +196,4 @@ curl 'https://api.adscrawl.net/cloud-browsers' \
 
 所有请求使用 `https://api.adscrawl.net`，并在 `x-api-key` 请求头中提供有效的账号 API Key。仅提供控制台 Cookie 或会话 JWT 会返回 HTTP 401。运行示例前设置 `ADSCRAWL_API_KEY`；操作单个配置时，将 `BROWSER_ID` 设为创建或列表接口返回的 UUID。
 
-不指定 proxy 或 countryCode 时使用 GLOBAL，不支持无代理直连。random 指纹在创建时固化并保存，剩余随机值在下次启动固化，后续启动复用同一指纹。Cookie 最多 10,000 条，每次启动恢复。任意套餐可管理保存配置，启动、外部 CDP 和文件传输需要有效付费套餐。
+不指定 proxy 或 countryCode 时使用 GLOBAL，不支持无代理直连。random 指纹在创建时固化并保存，剩余随机值在下次启动固化，后续启动复用同一指纹。Cookie 最多 10,000 条，每次启动恢复。所有套餐均可管理配置。Free 可运行 1 个 Cloud Browser，外部 CDP 和文件传输共用该浏览器的运行计费。

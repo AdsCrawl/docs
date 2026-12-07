@@ -33,7 +33,7 @@ Your plan's allowances are returned on every `GET /cloud-browsers` call:
 | `runningCount` | Current count of starting + running + stopping browsers |
 
 <Note>
-  The Free plan allows saving one profile but **cannot launch** a browser. A paid plan is required to start a cloud browser runtime.
+  Free includes one saved profile and one running Cloud Browser. Its one-time 500 credits cover up to 25 Cloud Browser minutes if used only for Cloud runtime.
 </Note>
 
 ## Opening the interactive viewer
@@ -81,7 +81,7 @@ Save `browserSettings.countryCode` (for example `US` or `GLOBAL`) or `browserSet
 
 ## Credit billing
 
-Cloud browsers cost 1 credit per started minute from browser readiness until the first accepted stop. Billing ends at stop acceptance; the running slot is released only when `stopped` is confirmed. On `202 stopping`, poll `GET /cloud-browsers/:id` with a bounded retry loop.
+Cloud browsers cost 20 credits per started minute from readiness until stop and resource release. Confirm `stopped` to verify cleanup and release of the running slot. On `202 stopping`, poll `GET /cloud-browsers/:id` with a bounded retry loop.
 
 Calling stop multiple times does not charge twice; repeated stops on an already-stopped profile return `200` with `runtime.status: "stopped"` at no cost.
 

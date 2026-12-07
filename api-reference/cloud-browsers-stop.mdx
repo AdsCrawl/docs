@@ -18,7 +18,7 @@ Stop the active session and keep the saved profile. Send the request without a b
 </ParamField>
 
 <Warning>
-  **Closing the viewer tab does not stop the browser.** Always call `POST /cloud-browsers/{id}/stop` to end the session and stop billing. Billing is 1 credit per started minute and ends when stop is first accepted; the running slot stays reserved until stopped is confirmed.
+  **Closing the viewer tab does not stop the browser.** Always call `POST /cloud-browsers/{id}/stop` to end the session and stop billing. Billing is 20 credits per started minute and ends when the browser is stopped and its resources are released. Confirm stopped to verify cleanup.
 </Warning>
 
 ```bash
@@ -43,4 +43,4 @@ Poll Get until `runtime.status` is `stopped` before restarting or deleting the p
 
 All requests use `https://api.adscrawl.net` and require an active account API key in `x-api-key`. A dashboard cookie or session JWT alone returns HTTP 401. Set `ADSCRAWL_API_KEY` before running the examples. For one profile, set `BROWSER_ID` to its saved UUID.
 
-Billing is 1 credit per started minute from browser readiness until the first accepted stop. Billing ends on stop acceptance; the running slot is released only when stopped is confirmed. HTTP 202 means another stop is in progress: poll the profile. For 409 CDP_SESSION_STARTING, wait then stop again. For 409 CLOUD_BROWSER_SESSION_RECOVERY_REQUIRED, contact support with the profile ID and traceId. A 503 / 500 means shutdown was not confirmed and the slot stays reserved; check state and retry stop later.
+Billing is 20 credits per started minute from readiness until stop and resource release. Confirm stopped to verify cleanup and release of the running slot. HTTP 202 means another stop is in progress: poll the profile. For 409 CDP_SESSION_STARTING, wait then stop again. For 409 CLOUD_BROWSER_SESSION_RECOVERY_REQUIRED, contact support with the profile ID and traceId. A 503 / 500 means shutdown was not confirmed and the slot stays reserved; check state and retry stop later.

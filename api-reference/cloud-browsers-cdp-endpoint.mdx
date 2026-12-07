@@ -8,7 +8,7 @@ playground: "interactive"
 
 `GET /cloud-browsers/{id}/sessions/{sessionId}/cdp-endpoint`
 
-Returns a CDP WebSocket URL for a `running` session. Authenticate with x-api-key, a signed-in session cookie, or Authorization: Bearer session JWT. Start tries to return this URL as `cdpBaseUrl`; call this endpoint when start did not return one, or when you need a fresh URL after the browser restarts or the session changes. Requires an active paid plan; issuing the URL is free.
+Returns a CDP WebSocket URL for a `running` session. Authenticate with x-api-key, a signed-in session cookie, or Authorization: Bearer session JWT. Start tries to return this URL as `cdpBaseUrl`; call this endpoint when start did not return one, or when you need a fresh URL after the browser restarts or the session changes. A running Cloud Browser is required; Free includes one running slot. Issuing the URL is free and runtime continues at 20 credits per minute.
 
 ```bash
 curl --fail-with-body -sS \

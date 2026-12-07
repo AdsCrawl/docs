@@ -238,12 +238,14 @@ except HTTPError as error:
 
 ## Credit billing
 
-| Request | Capture cost |
+| Delivered operation | Credit cost |
 | --- | --- |
-| HTML, Markdown, or screenshots, individually or in combination | 1 credit per request |
-| Any request that includes JSON extraction, through `contentMode: "json"` or `formats` | 5 credits per request |
+| Basic web fetch (lightweight HTML or text) | 1 credit / page |
+| Rendered page extraction | 5 credits / page |
+| Viewport screenshot | 5 credits / image |
+| Full-page screenshot | 10 credits / image |
 
-The JSON extraction charge applies once per request. Requests that use a snapshot are billed according to the selected formats. The API charges credits after accepting the request and before queueing the task. The capture charge still applies if the task fails during execution. Applicable CAPTCHA processing fees are settled separately.
+The operation and agreed delivery scope determine the price. Confirm the credit budget for combined outputs before execution. Credits are reserved before execution and settled against actual delivery. A platform failure that delivers no agreed result releases the reservation. Included internal CDP and retries are not charged again. See [credits and limits](/credits-and-limits).
 
 ## Common errors
 

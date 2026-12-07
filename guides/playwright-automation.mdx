@@ -152,7 +152,7 @@ requests.delete(
 
 ## Session limits and 429 errors
 
-Each API key has a maximum number of concurrent CDP sessions. Attempting to create a new session when the limit is reached returns `429`:
+Temporary Remote CDP sessions and API tasks share account execution limits across all API keys (Free 2, Hobby 10, Starter 30, Pro 80). Attempting to create a new session when the limit is reached returns `429`:
 
 ```json
 {

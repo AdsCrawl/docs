@@ -6,7 +6,7 @@ api: "GET /cloud-browsers/{id}/sessions/{sessionId}/cdp-endpoint"
 playground: "interactive"
 ---
 
-AdsCrawl 可为运行中的云浏览器签发 CDP WebSocket 地址。启动接口默认尝试在 runtime.cdpBaseUrl 返回地址；未返回时、浏览器重启或会话变化后，可调用本接口获取新地址。需要有效付费套餐，签发地址本身免费。
+AdsCrawl 可为运行中的云浏览器签发 CDP WebSocket 地址。启动接口默认尝试在 runtime.cdpBaseUrl 返回地址；未返回时、浏览器重启或会话变化后，可调用本接口获取新地址。需要运行中的 Cloud Browser，Free 包含 1 个运行名额。签发地址本身免费，浏览器继续按每分钟 20 积分计费。
 
 <ParamField path="id" type="string" required>持久配置 UUID。</ParamField>
 <ParamField path="sessionId" type="string" required>当前运行会话 ID。</ParamField>

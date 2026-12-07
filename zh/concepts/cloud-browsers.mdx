@@ -33,7 +33,7 @@ starting → running → stopping → stopped
 | `runningCount` | 当前处于 starting + running + stopping 状态的浏览器数量 |
 
 <Note>
-  免费套餐允许保存一个配置文件，但**无法启动**浏览器。启动云端浏览器运行时需要付费套餐。
+  Free 可保存 1 个配置并同时运行 1 个 Cloud Browser；一次性 500 积分全部用于 Cloud 时可运行 25 分钟。
 </Note>
 
 ## 打开交互式查看器
@@ -83,7 +83,7 @@ Update 中提供的 `browserSettings` 会替换原设置，必须带上希望保
 
 ## 积分计费
 
-云浏览器按每开始一分钟 1 积分计费，从浏览器就绪到首次接受停止请求为止。计费结束与释放运行名额是两个时点：运行名额在 `stopped` 确认后才释放。收到 `202 stopping` 时，用有限重试轮询 `GET /cloud-browsers/:id`。
+云浏览器每开始一分钟 20 积分，从就绪到停止并释放资源计费；确认 `stopped` 后释放运行名额。收到 `202 stopping` 时，用有限重试轮询 `GET /cloud-browsers/:id`。
 
 多次调用 stop 不会重复收费，对已停止的配置文件重复调用 stop 会返回 `200` 及 `runtime.status: "stopped"`，不额外收费。
 

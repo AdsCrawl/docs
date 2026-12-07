@@ -199,7 +199,7 @@ Create a new dedicated CDP session. The server starts a Chromium instance, appli
 | `201`  | Session created successfully. |
 | `400`  | Invalid managed region, custom proxy, or random User-Agent parameters. |
 | `401`  | Missing or invalid `x-api-key`. |
-| `429`  | The API key has reached its concurrent CDP session limit. |
+| `429`  | A rate limit or the shared account execution limit has been reached. |
 | `502`  | The browser backend rejected the payload, returned an oversized result, or failed to start the browser. |
 | `503`  | Total capacity exceeded, or the browser backend is unavailable. |
 | `504`  | Session startup or queue timeout. |
@@ -255,3 +255,7 @@ curl -sS -X POST "https://api.adscrawl.net/cdp/sessions" \
 ```
 
 </ResponseExample>
+
+## Billing and concurrency
+
+Remote CDP costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Remote CDP or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot. API tasks and temporary Remote CDP share account concurrency across all keys. Standard rotating proxies are included. See [credits and limits](/credits-and-limits).

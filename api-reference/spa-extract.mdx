@@ -263,7 +263,7 @@ Submit a page URL and extraction configuration to retrieve structured data from 
 | 500 | Unclassified task execution failure. |
 
 <Note>
-  One credit is consumed after request validation but before the task is enqueued. Request bodies are limited to 1 MiB.
+  Rendered extraction costs 5 credits per delivered page; standard templates cost 10 per delivered task, with complex templates quoted separately. Credits are reserved before execution and settled against delivery. Request bodies are limited to 1 MiB.
 </Note>
 
 ## More examples
@@ -473,3 +473,7 @@ print(response.json()["data"])
 ```
 
 </ResponseExample>
+
+## Billing
+
+Basic web fetch costs 1 credit per page; rendered page extraction costs 5; viewport screenshots cost 5 per image; full-page screenshots cost 10; standard automation templates cost 10 per task. Complex templates are quoted separately. Managed tasks reserve credits before execution and settle against actual delivery. A platform failure with no agreed result releases the reservation. Included internal CDP and retries are not charged again. Confirm the delivery scope and quote before using a template.

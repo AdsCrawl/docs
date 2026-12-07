@@ -4,7 +4,7 @@ sidebarTitle: "Browser Tasks"
 description: "Synchronous, credit-metered requests that spin up a full browser and return rendered HTML, screenshots, or structured data — no session management needed."
 ---
 
-Browser tasks are the simplest way to get rendered output from any URL. Each request spins up a fresh Chromium instance, navigates to your target page through a residential proxy, and returns a result synchronously — no session to create, no cleanup required. Credits are consumed after request validation and before execution. HTML requests that include JSON extraction cost 5 credits; other HTML outputs, screenshots and SPA extraction cost 1 credit per request. Request bodies are limited to 1 MiB and `timeoutMs` can be set up to 3,600,000 ms (one hour) to handle slow or complex pages.
+Browser tasks are the simplest way to get rendered output from any URL. Each request spins up a fresh Chromium instance, navigates to your target page through a residential proxy, and returns a result synchronously — no session to create, no cleanup required. Basic web fetch costs 1 credit per page; rendered page extraction costs 5; viewport screenshots cost 5 per image; full-page screenshots cost 10; standard automation templates cost 10 per task. Complex templates are quoted separately. Managed tasks reserve credits before execution and settle against actual delivery. A platform failure with no agreed result releases the reservation. Included internal CDP and retries are not charged again. Request bodies are limited to 1 MiB and `timeoutMs` can be set up to 3,600,000 ms (one hour) to handle slow or complex pages.
 
 ## Task types
 
@@ -44,7 +44,7 @@ AdsCrawl maintains a catalog of ready-made site templates (e.g., `similarweb-ove
     <p itemProp="name"><strong>When is a browser task charged?</strong></p>
 
     <div itemProp="acceptedAnswer" itemScope itemType="https://schema.org/Answer">
-      <p itemProp="text">HTML requests that include JSON extraction cost 5 credits; other HTML outputs, screenshots and SPA extraction cost 1 credit per request. Charging happens after validation and before execution. Later execution failures do not refund consumed credits. Check your balance in the [dashboard](https://app.adscrawl.net/dashboard/) before running large batches.</p>
+      <p itemProp="text">Basic web fetch costs 1 credit per page; rendered page extraction costs 5; viewport screenshots cost 5 per image; full-page screenshots cost 10; standard automation templates cost 10 per task. Complex templates are quoted separately. Managed tasks reserve credits before execution and settle against actual delivery. A platform failure with no agreed result releases the reservation. Included internal CDP and retries are not charged again. Check your balance in the [dashboard](https://app.adscrawl.net/dashboard/) before running large batches.</p>
     </div>
   </div>
 

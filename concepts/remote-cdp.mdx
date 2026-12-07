@@ -161,3 +161,7 @@ If you need to save a browser profile with cookies, fingerprint settings, and pr
     Issue a single-use control token for live interactive viewer access.
   </Card>
 </CardGroup>
+
+## Billing and concurrency
+
+Remote CDP costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Remote CDP or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot. API tasks and temporary Remote CDP share account concurrency across all keys. Standard rotating proxies are included. See [credits and limits](/credits-and-limits).
