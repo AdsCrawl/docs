@@ -28,7 +28,7 @@ AdsCrawl 的设计目标是从你的第一个请求起就变得简单易用。�
 
     - `"html"` — 完整的已渲染页面 HTML（默认）
     - `"markdown"` — 页面 Markdown；使用 `extractionMode: "article"` 提取文章正文
-    - `"json"` — 从页面提取的顶层对象，字段由内容决定。使用 `formats` 配置 JSON 的 `prompt` 和 `schema`；不能同时设置 `contentMode`。JSON 提取消耗 5 积分，其他输出消耗 1 积分。
+    - `"json"` — 从页面提取的顶层对象，字段由内容决定。使用 `formats` 配置 JSON 的 `prompt` 和 `schema`；不能同时设置 `contentMode`。基础获取每页 1 积分，渲染提取每页 5 积分；截图按视口每张 5 积分、全页每张 10 积分计费。详见[积分与限制](/zh/credits-and-limits)。
 
     <CodeGroup>
 

@@ -29,7 +29,7 @@ CDP_URL=$(printf '%s' "$started" | jq -r '.runtime.cdpBaseUrl // empty')
 
 `includeCdp` defaults to `true`. Connect your CDP client to `runtime.cdpBaseUrl`, and use `runtime.connectUrl` for the interactive viewer. If the CDP URL is null, inspect `cdpErrorCode` and request the [CDP endpoint](/api-reference/cloud-browsers-cdp-endpoint); the browser may already be running. Query the profile after a start timeout before retrying.
 
-The start response omits `expiresAt`; query the profile for runtime and idle deadlines. Profile operations require an account API key; external CDP requires an active paid plan.
+The start response omits `expiresAt`; query the profile for runtime and idle deadlines. Profile operations require an account API key; Free includes one running Cloud Browser, with external CDP covered by its runtime billing.
 
 <Note>
   If you exceed `runningLimit`, the start request returns `409 CLOUD_BROWSER_CONCURRENCY_LIMIT`. Stop an active session to free a slot before retrying. This is distinct from `409 Cloud Browser limit reached`, which means your saved-profile allowance is full.

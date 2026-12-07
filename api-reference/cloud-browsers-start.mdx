@@ -49,7 +49,7 @@ Open the returned `connectUrl` in a browser signed in as the owner. The start re
 | HTTP status | Meaning |
 | --- | --- |
 | 400 | Invalid JSON or invalid request fields. An empty body is invalid. |
-| 402 | A paid plan or sufficient balance is required. Check `code` for `PAID_PLAN_REQUIRED` or `INSUFFICIENT_CREDITS`. |
+| 402 | Check the balance and account entitlements. For `INSUFFICIENT_CREDITS`, compare `balance` with `requiredCredits`; Free includes one running Cloud Browser. |
 | 403 | The supplied `apiKeyId` conflicts with the authenticated key. |
 | 404 | Profile unavailable to this account. |
 | 409 | Profile already active, session state conflict, or account concurrency exhausted (`CLOUD_BROWSER_CONCURRENCY_LIMIT`). |

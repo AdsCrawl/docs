@@ -33,7 +33,7 @@ keywords:
 | --- | --- |
 | 400 | JSON 或字段非法；空请求体非法。 |
 | 401 | 需要有效账号 API Key。 |
-| 402 | 需要付费套餐或足够余额，code 为 PAID_PLAN_REQUIRED 或 INSUFFICIENT_CREDITS。 |
+| 402 | 检查余额与账号权益；INSUFFICIENT_CREDITS 时比较 balance 与 requiredCredits。Free 包含 1 个 Cloud 运行名额。 |
 | 403 | apiKeyId 与认证 Key 冲突。 |
 | 404 | 当前账号无法访问该配置。 |
 | 409 | 配置已活动、状态冲突，或并发已满（CLOUD_BROWSER_CONCURRENCY_LIMIT）。 |

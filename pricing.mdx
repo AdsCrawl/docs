@@ -4,89 +4,53 @@ sidebarTitle: "Pricing"
 description: "Compare Free, Hobby, Starter, and Pro plans. Choose the credit allowance, Cloud Browser profiles, and API keys that fit your automation needs."
 ---
 
-AdsCrawl uses a credit-based pricing model: every plan comes with a monthly credit allowance (or a one-time grant on Free) that you spend as you use the API. HTML requests with JSON extraction cost 5 credits; other HTML outputs, screenshots and SPA extraction cost 1 credit. Cloud Browsers cost 1 credit per started minute. Pick the plan that matches your volume — start on Free to explore the APIs, then move to a paid tier when you need more credits, more saved browser profiles, or more API keys.
+AdsCrawl uses one credit balance for API tasks, Remote CDP, and Cloud Browser. Standard rotating proxies are included in every plan without extra traffic credits. Start with Free to validate your workflow; Starter is the recommended plan for recurring team use.
 
-<CardGroup cols={2}>
-  <Card title="Free" icon="gift">
-    **$0** — no monthly fee
+## Plans
 
-    - **500** one-time credits
-    - **1** Cloud Browser profile _(save now; upgrade to launch)_
-    - **1** API key
+| Plan | Monthly price (USD) | Credits | Shared API / CDP concurrency | Running Cloud Browsers | Saved profiles | API keys |
+| --- | --- | --- | --- | --- | --- | --- |
+| Free | $0 | 500, one-time | 2 | 1 | 1 | 1 |
+| Hobby | $9 | 10,000 / month | 10 | 3 | 20 | 3 |
+| Starter | $49 | 100,000 / month | 30 | 8 | 50 | 10 |
+| Pro | $199 | 500,000 / month | 80 | 20 | 200 | 30 |
 
-    [Start free →](https://app.adscrawl.net/register/)
-  </Card>
+Paid plans are billed monthly in USD. Free's 500 credits are granted once. Monthly credits apply to the current billing cycle and do not roll over. Check **Billing & Usage** for the expiration of your balance. Previously purchased credits retain their original rates and validity.
 
-  <Card title="Hobby" icon="code">
-    **$9 / month**
+## Browser runtime
 
-    - **3,000** credits per month
-    - **20** Cloud Browser profiles
-    - **3** API keys
+Remote CDP costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Remote CDP or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot.
 
-    [Choose Hobby →](https://app.adscrawl.net/register/)
-  </Card>
+| Plan | Remote CDP hours | CDP effective USD / hour | Cloud Browser hours | Cloud effective USD / hour |
+| --- | --- | --- | --- | --- |
+| Free | 4.17 (250 minutes) | Free trial | 0.42 (25 minutes) | Free trial |
+| Hobby | 83.33 | $0.108 | 8.33 | $1.08 |
+| Starter | 833.33 | $0.0588 | 83.33 | $0.588 |
+| Pro | 4,166.67 | $0.04776 | 416.67 | $0.4776 |
 
-  <Card title="Starter" icon="rocket">
-    **$49 / month** ⭐ Recommended
+These are alternative uses of the same balance and cannot be added together. Effective hourly rates assume the entire allowance is used for that product; they are not standalone hourly offers. Each concurrently running browser consumes its own runtime. Scripts in your own Cloud Browser are billed by browser runtime.
 
-    - **100,000** credits per month
-    - **50** Cloud Browser profiles
-    - **10** API keys
+## Feature costs
 
-    [Choose Starter →](https://app.adscrawl.net/register/)
-  </Card>
+| Operation | Credit cost |
+| --- | --- |
+| Basic web fetch | 1 credit / delivered page |
+| Rendered page extraction | 5 credits / delivered page |
+| Viewport screenshot | 5 credits / delivered image |
+| Full-page screenshot | 10 credits / delivered image |
+| Standard automation template | 10 credits / delivered task |
+| Batch scraping | Page rate × delivered pages |
+| Remote CDP | 2 credits / minute, rounded up per instance |
+| Cloud Browser | 20 credits / minute, rounded up per instance |
 
-  <Card title="Pro" icon="building">
-    **$199 / month**
+Basic web fetch costs 1 credit per page; rendered page extraction costs 5; viewport screenshots cost 5 per image; full-page screenshots cost 10; standard automation templates cost 10 per task. Complex templates are quoted separately. Managed tasks reserve credits before execution and settle against actual delivery. A platform failure with no agreed result releases the reservation. Included internal CDP and retries are not charged again. Confirm the page limit and credit budget before a batch. Standard rotating proxies add no traffic credits; your own proxy provider may charge separately.
 
-    - **500,000** credits per month
-    - **200** Cloud Browser profiles
-    - **30** API keys
+## Concurrency and stopping
 
-    [Choose Pro →](https://app.adscrawl.net/register/)
-  </Card>
-</CardGroup>
+All API keys share your account limits. API tasks and temporary Remote CDP share an execution pool. Cloud Browser has a separate pool. Saved profiles do not occupy running slots. A lightweight Remote CDP debug preview does not automatically switch to Cloud pricing.
 
-<Note>
-  The Free plan lets you **save** one Cloud Browser profile, but you need an active paid plan to **launch** it. Upgrade at any time from the [dashboard](https://app.adscrawl.net/dashboard/).
-</Note>
+Closing Live or disconnecting CDP does not stop the browser. Stop Cloud Browser or delete a temporary CDP session, then confirm resource release. Execution stops when credits are exhausted; there is no automatic overage charge.
 
-<Info>
-  **Annual billing coming soon.** Monthly billing is currently the only available cycle. Check the dashboard for updates on annual pricing.
-</Info>
+## Manage your plan
 
-## Frequently Asked Questions
-
-<Accordion title="Do credits renew every month?">
-  Yes, on all paid plans. Credits reset at the start of each billing cycle — 3,000 on Hobby, 100,000 on Starter, and 500,000 on Pro. The Free plan's 500 credits are a **one-time grant** and do not renew.
-</Accordion>
-
-<Accordion title="Can I run a Cloud Browser on the Free plan?">
-  You can **save** one Cloud Browser profile on the Free plan, but you need an active paid plan to **launch** it. Concurrent run limits for paid plans are configured on your account. Upgrade to Hobby or above to start running browsers.
-</Accordion>
-
-<Accordion title="What counts as one credit?">
-  POST `/html` with JSON extraction costs 5 credits; other HTML outputs, screenshots and SPA extraction cost 1 credit, charged after validation and before execution. Cloud Browsers cost 1 credit per started minute from readiness until the first accepted stop; the running slot is released when `stopped` is confirmed. Credits are not refunded if a request fails after consumption has already occurred.
-</Accordion>
-
-<Accordion title="How many API keys are included?">
-  Each plan includes a different API key allowance:
-
-  | Plan    | API Keys |
-  |---------|----------|
-  | Free    | 1        |
-  | Hobby   | 3        |
-  | Starter | 10       |
-  | Pro     | 30       |
-
-  Keep your API keys on a trusted server or in a secret manager — never expose them in client-side code, URLs, or logs.
-</Accordion>
-
-<Accordion title="Where do I see my plan and remaining credits?">
-  Sign in to the [AdsCrawl dashboard](https://app.adscrawl.net/dashboard/) and open **Billing & Usage**. You'll see your current plan, credit balance, and account limits including Cloud Browser profile capacity and concurrent run allowance.
-</Accordion>
-
-<Accordion title="What happens if I run out of credits?">
-  Once your credit balance reaches zero, API requests return a **402 INSUFFICIENT\_CREDITS** error. Top up your balance or upgrade to a higher plan from the [Billing & Usage](https://app.adscrawl.net/dashboard/) section of the dashboard. Requests are not queued — they fail immediately until credits are available.
-</Accordion>
+Open [Billing & Usage](https://app.adscrawl.net/dashboard/) to review your balance, expiration dates, capacity, and checkout amount. See [credits and limits](/credits-and-limits) for billing and error handling. Current public offers are also listed on the [website pricing page](https://www.adscrawl.net/pricing/).

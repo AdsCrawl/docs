@@ -8,22 +8,22 @@ Every AdsCrawl plan comes with a credit allowance and a set of limits that gover
 
 ## Credit Consumption
 
-Credits are the billing unit for every operation on AdsCrawl. The table below shows how each API type consumes them.
+| Operation | Credit cost |
+| --- | --- |
+| Basic web fetch | 1 credit / delivered page |
+| Rendered page extraction | 5 credits / delivered page |
+| Viewport screenshot | 5 credits / delivered image |
+| Full-page screenshot | 10 credits / delivered image |
+| Standard automation template | 10 credits / delivered task |
+| Batch scraping | Page rate × delivered pages |
+| Remote CDP | 2 credits / minute, rounded up per instance |
+| Cloud Browser | 20 credits / minute, rounded up per instance |
 
-| Operation | Credit cost | When consumed |
-|---|---|---|
-| `POST /html` | 5 credits with JSON extraction; 1 for other outputs | After request validation, before execution |
-| `POST /screenshot` | 1 credit per request | After request validation, before execution |
-| `POST /spa-extract` | 1 credit per request | After request validation, before execution |
-| Cloud Browser (running) | 1 credit per started minute | From browser readiness until the first accepted stop |
+Basic web fetch costs 1 credit per page; rendered page extraction costs 5; viewport screenshots cost 5 per image; full-page screenshots cost 10; standard automation templates cost 10 per task. Complex templates are quoted separately. Managed tasks reserve credits before execution and settle against actual delivery. A platform failure with no agreed result releases the reservation. Included internal CDP and retries are not charged again.
 
-<Warning>
-  Credits are **non-refundable** once consumed. If a browser task request fails during execution — after the credit has already been deducted — the credit is not returned. Validate your inputs before sending requests to avoid unnecessary credit loss.
-</Warning>
+Remote CDP costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Remote CDP or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot.
 
-<Note>
-  Cloud Browser billing is per **started minute**, rounded up. A browser that runs for 90 seconds consumes 2 credits. Repeated stop notifications do not trigger duplicate charges — billing ends at the first accepted stop; running capacity remains reserved until `stopped` is confirmed.
-</Note>
+Standard rotating proxies are included without extra traffic credits. All products share one balance. Execution stops when credits run out, with no automatic overage charge.
 
 ## Rate Limits
 
@@ -33,29 +33,21 @@ AdsCrawl enforces per-key rate limits to protect service stability. When you exc
   Implement **exponential backoff** when you receive a 429 response. Start with a 1-second delay and double it on each retry, up to a reasonable maximum (for example, 30 seconds), before giving up.
 </Tip>
 
-### CDP Session Rate Limits
+### Shared API / CDP concurrency
 
-Remote CDP sessions have a per-API-key concurrency limit. Exceeding it returns:
-
-```json
-{
-  "error": "CDP sessions per API key limit reached"
-}
-```
-
-with HTTP status **429** and the code `SESSIONS_PER_API_KEY_LIMIT_REACHED`. Delete an existing session before creating a new one, or distribute load across multiple API keys if your plan allows.
+API tasks and temporary Remote CDP sessions share an account execution pool: 2 slots on Free, 10 on Hobby, 30 on Starter, and 80 on Pro. All API keys share these limits; more keys do not increase concurrency. Batches occupy slots for actual parallel execution units. Release existing sessions and use bounded backoff when capacity is full. Per-key errors such as `SESSIONS_PER_API_KEY_LIMIT_REACHED` do not permit bypassing account limits with another key.
 
 ## Concurrency Limits
 
 ### Cloud Browser Concurrency
 
-Each user account has a `runningLimit` — the maximum number of Cloud Browser sessions (in `starting`, `running`, or `stopping` state) that can be active at the same time. The default is **1**.
+Each user account has a `runningLimit` — the maximum number of Cloud Browser sessions (in `starting`, `running`, or `stopping` state) that can be active at the same time. Free, Hobby, Starter, and Pro include 1, 3, 8, and 20 Cloud running slots respectively. This pool is separate from API / CDP concurrency.
 
 You can inspect your current usage at any time via `GET /cloud-browsers`:
 
 ```json
 {
-  "limit": 10,
+  "limit": 1,
   "runningLimit": 1,
   "runningCount": 0
 }
@@ -88,10 +80,9 @@ The following error codes indicate billing or capacity problems. Use the HTTP st
 
 | HTTP | Code | Meaning | Action |
 |---|---|---|---|
-| 402 | `INSUFFICIENT_CREDITS` | Your credit balance is zero or too low to complete the request | Top up your balance in [Billing & Usage](https://app.adscrawl.net/dashboard/) |
-| 402 | `PAID_PLAN_REQUIRED` | This feature requires an active paid plan | Upgrade your plan from the [dashboard](https://app.adscrawl.net/dashboard/) |
+| 402 | `INSUFFICIENT_CREDITS` | Your credit balance is zero or too low to complete the request | Review your balance or upgrade in [Billing & Usage](https://app.adscrawl.net/dashboard/) |
 | 409 | `CLOUD_BROWSER_CONCURRENCY_LIMIT` | Your concurrent running limit is full or set to zero | Stop a running browser before starting another |
-| 429 | _(varies)_ | Rate limit or per-key session limit exceeded | Wait and retry with exponential backoff |
+| 429 | _(varies)_ | Rate limit or account execution capacity exceeded | Wait and retry with exponential backoff |
 
 ## Request Size and Parameter Limits
 

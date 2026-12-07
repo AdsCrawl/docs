@@ -255,3 +255,7 @@ curl -sS -X POST "https://api.adscrawl.net/cdp/sessions" \
 ```
 
 </ResponseExample>
+
+## 计费与并发
+
+Remote CDP 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。 API 任务与临时 Remote CDP 共享账号并发，所有 Key 共用上限。标准动态代理已包含。详见[积分与限制](/zh/credits-and-limits)。
