@@ -13,24 +13,25 @@ Browser Skills are site-specific notes from the open-source Browser Harness proj
 
 ## Install the upstream files
 
-The CLI package and browser-use skill install do not include domain-skills. Clone the pinned source, copy the full directory and keep the MIT license. This example uses a dedicated workspace and does not overwrite an existing domain-skills folder. If the destination exists, review it before updating.
+The CLI package and `browser-use skill install` do not include domain skills. Install the complete [AdsCrawl Harness skill](/sdks/harness) first.
+
+The helper downloads only the pinned GitHub source archive, verifies the bundled SHA-256, and installs the domain guides with `browser-harness-LICENSE` and `.adscrawl-source.json` inside `domain-skills`. It does not call AdsCrawl or start a billable browser. The default workspace matches the example below; set `BH_AGENT_WORKSPACE` if you use another directory.
+
+Run from the cloned repository root. If you copied the skill instead, replace `skills/scripts/sync_domain_skills.py` with the installed skill's `scripts/sync_domain_skills.py` path. Its source manifest is bundled in `references/`, so the full Git checkout is not required.
 
 ```bash
 set -e
-# Use a new checkout and a dedicated workspace; keep existing workspaces intact.
-git clone https://github.com/browser-use/browser-harness.git browser-harness-domain-source
-git -C browser-harness-domain-source checkout 83bd7548823fd9fee65463014a79c35ff338ec3d
+# Run from the adscrawl-harness repository root. No AdsCrawl session is created.
 export BH_AGENT_WORKSPACE="$HOME/.config/adscrawl-harness/domain-workspace"
-mkdir -p "$BH_AGENT_WORKSPACE"
-# Stop and review if this destination already exists.
-test ! -e "$BH_AGENT_WORKSPACE/domain-skills"
-test ! -L "$BH_AGENT_WORKSPACE/domain-skills"
-cp -R browser-harness-domain-source/agent-workspace/domain-skills "$BH_AGENT_WORKSPACE/domain-skills"
-cp browser-harness-domain-source/LICENSE "$BH_AGENT_WORKSPACE/browser-harness-LICENSE"
+python3 skills/scripts/sync_domain_skills.py
 export BH_DOMAIN_SKILLS=1
 ```
 
-Run the exports in the same shell as Harness. If the named daemon was already running, browser-harness --reload stops it so the next invocation reads the new environment. This local daemon command does not stop an AdsCrawl session or its billing.
+An existing nonempty destination is left unchanged unless you add `--force` after reviewing its contents. The helper validates the new files before replacement and restores the old directory if replacement fails. If rollback itself fails, the error gives the preserved backup path. `--dest` must point to a directory named `domain-skills` without symlink parents. It never edits your shell startup files.
+
+For an offline installation, add `--archive /path/to/reviewed-source.zip`; the same validation applies. To deliberately choose a different reviewed source, pass a full commit SHA with `--ref`. This overrides the bundled pin and may differ from the website catalog. Successful output reports the commit, archive hash, destination and file counts.
+
+Run the exports in the same shell as Harness. If your named daemon is already running, `browser-harness --reload` stops it so the next invocation reads the environment. Stop only a daemon owned by your task; this does not stop an AdsCrawl session or its billing.
 
 ## How discovery works
 
@@ -39,6 +40,8 @@ With BH_DOMAIN_SKILLS=1, Harness removes a leading www and uses the first hostna
 ```text
 For my GitHub task, read $BH_AGENT_WORKSPACE/domain-skills/github/scraping.md. Use the REST API for repository data; use the browser only for work that needs it. Do not infer authorization for account changes from a guide.
 ```
+
+The directory shows webpage and API hosts taken from the scoped upstream files. These hosts are reference metadata; they do not configure Harness routing. For example, `docs.google.com` maps to `docs`, `app.apollo.io` to `app`, and `dashboard.stripe.com` to `dashboard`. Tenant subdomains such as Feishu and Slack need an explicit guide path. Entries without an exact source hostname explain that limitation instead of guessing.
 
 ## Read the approach label
 

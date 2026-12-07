@@ -13,24 +13,25 @@ Browser Skills 来自开源 Browser Harness 项目的站点知识，帮助 Agent
 
 ## 安装上游文件
 
-CLI 安装包和 browser-use skill install 不包含 domain-skills。克隆固定版本的源码，复制完整目录并保留 MIT 许可证。此示例使用专用工作区，不覆盖现有 domain-skills 文件夹；若目标已存在，更新前先检查。
+CLI 安装包和 `browser-use skill install` 不包含 domain skills。先安装完整的 [AdsCrawl Harness Skill](/zh/sdks/harness)。
+
+同步助手仅下载固定提交的 GitHub 源码压缩包，核验内置 SHA-256，并将站点指南、`browser-harness-LICENSE` 和 `.adscrawl-source.json` 安装到 `domain-skills`。它不会调用 AdsCrawl，也不会启动计费浏览器。默认工作目录与下方示例一致；使用其他目录时设置 `BH_AGENT_WORKSPACE`。
+
+从已克隆仓库的根目录运行。如果通过复制安装 Skill，将 `skills/scripts/sync_domain_skills.py` 替换为已安装 Skill 中的 `scripts/sync_domain_skills.py` 路径。固定版本清单位于随 Skill 安装的 `references/` 中，无需保留完整 Git 仓库。
 
 ```bash
 set -e
-# Use a new checkout and a dedicated workspace; keep existing workspaces intact.
-git clone https://github.com/browser-use/browser-harness.git browser-harness-domain-source
-git -C browser-harness-domain-source checkout 83bd7548823fd9fee65463014a79c35ff338ec3d
+# Run from the adscrawl-harness repository root. No AdsCrawl session is created.
 export BH_AGENT_WORKSPACE="$HOME/.config/adscrawl-harness/domain-workspace"
-mkdir -p "$BH_AGENT_WORKSPACE"
-# Stop and review if this destination already exists.
-test ! -e "$BH_AGENT_WORKSPACE/domain-skills"
-test ! -L "$BH_AGENT_WORKSPACE/domain-skills"
-cp -R browser-harness-domain-source/agent-workspace/domain-skills "$BH_AGENT_WORKSPACE/domain-skills"
-cp browser-harness-domain-source/LICENSE "$BH_AGENT_WORKSPACE/browser-harness-LICENSE"
+python3 skills/scripts/sync_domain_skills.py
 export BH_DOMAIN_SKILLS=1
 ```
 
-在运行 Harness 的同一终端中导出变量。如果该名称的守护进程已经运行，使用 browser-harness --reload 停止它，让下次调用读取新的环境变量。该命令仅停止本地进程，不会停止 AdsCrawl 会话或计费。
+目标非空时保持原样；确认内容后，才添加 `--force` 更新。助手先校验新文件，再替换目录，替换失败会恢复旧目录；如果恢复也失败，错误信息会指出保留备份的位置。`--dest` 必须指向名为 `domain-skills` 的目录，目标及其父目录不能是符号链接。脚本不会修改终端启动配置。
+
+离线安装可添加 `--archive /path/to/reviewed-source.zip`，仍执行相同校验。需要明确选择其他已审阅版本时，使用 `--ref` 指定完整提交 SHA；这会覆盖内置版本，内容可能与官网目录不同。成功输出会列出提交、压缩包哈希、目标路径及文件数量。
+
+在运行 Harness 的同一终端中导出变量。若本任务的命名守护进程已运行，使用 `browser-harness --reload` 停止它，让下次调用读取环境变量。仅停止属于本任务的进程；此命令不会停止 AdsCrawl 会话或计费。
 
 ## 发现规则
 
@@ -39,6 +40,8 @@ export BH_DOMAIN_SKILLS=1
 ```text
 处理 GitHub 任务前，读取 $BH_AGENT_WORKSPACE/domain-skills/github/scraping.md。仓库数据优先使用 REST API；需要浏览器交互时再使用浏览器。不要从指南中推断对账号修改的授权。
 ```
+
+目录展示从上游指定文件核对的网页或 API 域名。这些是参考元数据，不会配置 Harness 的路由。例如 `docs.google.com` 对应 `docs`，`app.apollo.io` 对应 `app`，`dashboard.stripe.com` 对应 `dashboard`。飞书、Slack 等租户子域名需明确指定指南路径；上游未明确域名的条目会说明限制，不按目录名猜测域名。
 
 ## 理解访问方式标签
 

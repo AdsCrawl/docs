@@ -3,12 +3,12 @@ name: "adscrawl"
 description: "Read rendered pages, extract JSON, capture screenshots, or automate temporary and saved AdsCrawl browsers with CDP and Live human handoff."
 metadata:
   mintlify-proj: "adscrawl"
-  version: "2026-12-03"
+  version: "2026-12-07"
 ---
 
 # AdsCrawl browser workflows
 
-Use AdsCrawl when the task needs a rendered page, a hosted browser, or a saved browser profile. Select the smallest workflow that completes the task. These instructions follow the December 3, 2026 API contract; consult the linked endpoint reference for fields and limits.
+Use AdsCrawl when the task needs a rendered page, a hosted browser, or a saved browser profile. Select the smallest workflow that completes the task. API fields follow the December 3, 2026 contract and the linked endpoint references. Harness installation and site-guide instructions were reviewed on December 7, 2026; live Harness compatibility remains untested.
 
 ## Authentication and workflow selection
 
@@ -91,7 +91,7 @@ References:
 
 For multi-step coding-agent workflows, install the complete [adscrawl-harness skill](https://github.com/AdsCrawl/adscrawl-harness) and the separate Browser Harness engine. Follow the [installation and cleanup guide](https://docs.adscrawl.net/sdks/harness). Temporary sessions require data-token discovery and `BU_CDP_WS=webSocketDebuggerUrl`; do not assign the token-bearing HTTPS URL to `BU_CDP_URL`.
 
-Browse the [English Browser Skills directory](https://www.adscrawl.net/integrations/browser-skills/) or [中文目录](https://www.adscrawl.net/zh/integrations/browser-skills/). [Enable domain skills](https://docs.adscrawl.net/guides/browser-skills) by separately copying the pinned upstream files to `$BH_AGENT_WORKSPACE/domain-skills` and setting `BH_DOMAIN_SKILLS=1`. Prefer API or HTTP access when the source recommends it. The catalog is not a set of AdsCrawl-verified connectors; live Harness compatibility remains untested. Keep using adscrawl-browser or HTTP APIs for one-shot reads and screenshots.
+Browse the [English Browser Skills directory](https://www.adscrawl.net/integrations/browser-skills/) or [中文目录](https://www.adscrawl.net/zh/integrations/browser-skills/). [Enable domain skills](https://docs.adscrawl.net/guides/browser-skills) with the bundled `sync_domain_skills.py` helper, which installs pinned upstream files and the MIT license to `$BH_AGENT_WORKSPACE/domain-skills`; then set `BH_DOMAIN_SKILLS=1`. Prefer API or HTTP access when the source recommends it. The helper is included with the complete `adscrawl-harness` skill and creates no AdsCrawl session. Applicable-host metadata does not change Harness hostname discovery; explicitly choose the guide folder for aliases or tenant subdomains. The catalog is not a set of AdsCrawl-verified connectors; live Harness compatibility remains untested. Keep using adscrawl-browser or HTTP APIs for one-shot reads and screenshots.
 
 ## Temporary Remote CDP
 
