@@ -53,16 +53,20 @@ Browser configuration shared across CDP sessions and cloud browsers. Omitted reg
 </ParamField>
 
 <ParamField body="userAgent" type="string">
-  Overrides the default User-Agent string.
+  Custom User-Agent string. An explicitly supplied UA takes precedence over the default Linux UA selection when you create a cloud browser profile.
 </ParamField>
 
 <ParamField body="userAgentMode" type='"custom" | "random"'>
   Set to `"random"` to let the server select a User-Agent from its library. Requests without a User-Agent default to `"random"`.
 </ParamField>
 
-<ParamField body="userAgentOs" type='"windows" | "macos"'>
-  Operating system used by random User-Agent mode. Defaults to `"windows"`.
+<ParamField body="userAgentOs" type='"windows" | "macos" | "linux"'>
+  Operating system used by random User-Agent mode. Cloud browser creation defaults to `"linux"` when neither a UA identity nor `browserSettings.userAgentOs` is specified. The server selects a desktop Linux UA. An explicitly supplied operating system or custom UA takes precedence.
 </ParamField>
+
+<Note>
+  `POST /cloud-browsers` and `POST /dashboard/cloud-browsers` accept `{}` as the minimum request body. With no UA identity or `browserSettings.userAgentOs`, both select a desktop Linux UA and save the selected UA, its source ID, and Client Hints to the profile.
+</Note>
 
 <ParamField body="fingerprint" type="object">
   Browser fingerprint settings. When omitted in CDP contexts, `canvas` and `webGlImage` default to `"real"` while other signals use a coherent randomized profile. See the [`fingerprint` schema](#fingerprint) below.

@@ -13,14 +13,16 @@ keywords:
 
 Save a browser configuration (viewport, locale, timezone, proxy, cookies, and fingerprint) and return a persistent profile `id`. No browser starts and no running quota is consumed. Use the returned `id` to start the browser later with `POST /cloud-browsers/{id}/start`, or to query, update, or delete the profile. The former `POST /cloud-browsers/launch` returns `410 CLOUD_BROWSER_LAUNCH_REMOVED`; create and start separately.
 
-Send one JSON object, up to 1 MiB. Use `{}` for default settings. Creation uses one saved-profile slot. Start the profile separately when you need a running session.
+Send one JSON object, up to 1 MiB. The minimum request body is `{}`. Creation uses one saved-profile slot. Start the profile separately when you need a running session.
+
+When neither a UA identity nor `browserSettings.userAgentOs` is specified, the server selects a desktop Linux UA and saves the UA, its source ID, and Client Hints to the profile. An explicitly supplied operating system or custom UA takes precedence over this default. The same UA selection and persistence rules apply to `POST /dashboard/cloud-browsers`, whose minimum request body is also `{}`.
 
 <ParamField body="remark" type="string">
   Label, up to 255 Unicode characters after trimming.
 </ParamField>
 
 <ParamField body="browserSettings" type="object">
-  Optional saved configuration for the browser. Defaults to `{}`. When provided, it must be an object (arrays and scalars are rejected). Start reuses these saved settings; send `{}` to start.
+  Optional browser configuration. Omit it or send `{}` to use the defaults, including desktop Linux UA selection when no UA identity or operating system is specified. The selected UA, source ID, and Client Hints are saved to the profile. When provided, this field must be an object (arrays and scalars are rejected). Start reuses the saved settings; send `{}` to start.
 
   <Expandable title="browserSettings fields">
     <ParamField body="viewport" type="object">
@@ -38,6 +40,15 @@ Send one JSON object, up to 1 MiB. Use `{}` for default settings. Creation uses 
     <ParamField body="countryCode" type="string">
       Managed proxy region saved to the profile. Use `GLOBAL` for a random popular region, or a two-letter ISO country code such as `FR`. Cannot be combined with `proxy`.
     </ParamField>
+    <ParamField body="userAgent" type="string">
+      Custom User-Agent string. An explicit custom UA takes precedence over the default Linux UA selection.
+    </ParamField>
+    <ParamField body="userAgentMode" type='"custom" | "random"'>
+      Set to `"random"` to select a UA from the server library, or supply a custom UA with `"custom"`.
+    </ParamField>
+    <ParamField body="userAgentOs" type='"windows" | "macos" | "linux"'>
+      Operating system for UA selection. Defaults to `"linux"` when neither a UA identity nor this field is specified. An explicit operating system or custom UA takes precedence.
+    </ParamField>
     <ParamField body="cookies" type="array">
       Preset cookies stored encrypted with the profile and restored on each run. Must be an array. Up to 10,000 entries within the 1 MiB body limit. Each cookie requires `name`, `value`, and `domain`; `path` defaults to `/`.
     </ParamField>
@@ -54,15 +65,7 @@ curl --fail-with-body --silent --show-error --max-time 65 \
   -X POST 'https://api.adscrawl.net/cloud-browsers' \
   -H 'x-api-key: <api-key>' \
   -H 'content-type: application/json' \
-  --data '{
-  "remark": "work profile",
-  "browserSettings": {
-    "viewport": {
-      "width": 1440,
-      "height": 900
-    }
-  }
-}'
+  --data '{}'
 ```
 
 ```javascript JavaScript
@@ -175,6 +178,9 @@ console.log("Stopped; the saved profile remains", id);
 | `timezoneId` | IANA time zone, for example `Asia/Shanghai`. |
 | `countryCode` | Managed proxy region, for example `US` or `GLOBAL`. Choose either this field or `proxy`. |
 | `proxy` | Custom proxy object with a `server` URL. Pass credentials in separate `username` and `password` fields. |
+| `userAgent` | Custom UA string, which takes precedence over default selection. |
+| `userAgentMode` | `"custom"` or `"random"`. |
+| `userAgentOs` | `"windows"`, `"macos"`, or `"linux"`; cloud browser creation defaults to desktop Linux when no UA identity or operating system is supplied. |
 | `cookies` | Array of cookie objects with `name`, `value`, and `domain`. The default path is `/`. |
 | `fingerprint` | Object containing browser fingerprint settings. |
 

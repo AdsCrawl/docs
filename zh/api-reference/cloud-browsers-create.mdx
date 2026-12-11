@@ -13,14 +13,16 @@ keywords:
 
 创建配置会保存你的浏览器设置，包括视口、地区语言、时区、代理、Cookie 和指纹，并返回一个持久的配置 `id`。此时不会启动浏览器，也不会消耗运行配额。使用返回的 `id` 稍后通过 `POST /cloud-browsers/{id}/start` 启动浏览器，或用于查询、更新、删除该配置。原 `POST /cloud-browsers/launch` 已移除，返回 `410 CLOUD_BROWSER_LAUNCH_REMOVED`；请分别创建和启动。
 
-发送一个 JSON 对象，最大 1 MiB；默认配置使用 `{}`。创建占用一个保存名额，不启动会话。需要运行时，再单独调用启动接口。
+发送一个 JSON 对象，最大 1 MiB；最小请求体为 `{}`。创建占用一个保存名额，不启动会话。需要运行时，再单独调用启动接口。
+
+未指定 UA 身份及 `browserSettings.userAgentOs` 时，服务器自动选择桌面 Linux UA，并将 UA、来源 ID 和 Client Hints 保存到档案。显式指定的操作系统或自定义 UA 优先于此默认行为。`POST /dashboard/cloud-browsers` 同样遵循这套 UA 选择和保存规则，最小请求体也为 `{}`。
 
 <ParamField body="remark" type="string">
   备注，去除首尾空白后最多 255 个 Unicode 字符。
 </ParamField>
 
 <ParamField body="browserSettings" type="object">
-  可选的浏览器保存配置。默认为 `{}`。提供时必须为对象，数组和标量会被拒绝。启动时复用已保存设置，请发送 `{}`。
+  可选的浏览器配置，可省略或传入 `{}`。未指定 UA 身份和操作系统时，默认选择桌面 Linux UA，并将 UA、来源 ID 和 Client Hints 保存到档案。提供时必须为对象，数组和标量会被拒绝。启动时复用已保存设置，请发送 `{}`。
 
   <Expandable title="browserSettings 字段">
     <ParamField body="viewport" type="object">
@@ -43,6 +45,18 @@ keywords:
       保存到配置中的托管代理地区。使用 `GLOBAL` 表示随机热门地区，或两位 ISO 国家代码例如 `FR`。不能与 `proxy` 同时使用。
     </ParamField>
 
+    <ParamField body="userAgent" type="string">
+      自定义 User-Agent 字符串。显式指定的自定义 UA 优先于默认 Linux UA 选择。
+    </ParamField>
+
+    <ParamField body="userAgentMode" type='"custom" | "random"'>
+      设置为 `"random"` 时从服务器 UA 库中选择；使用自定义 UA 时可设为 `"custom"`。
+    </ParamField>
+
+    <ParamField body="userAgentOs" type='"windows" | "macos" | "linux"'>
+      UA 选择使用的操作系统。未指定 UA 身份且省略此字段时，默认为 `"linux"`。显式指定的操作系统或自定义 UA 优先。
+    </ParamField>
+
     <ParamField body="cookies" type="array">
       与配置一起加密存储的预设 Cookie，每次运行时会自动恢复。必须为数组，在 1 MiB 请求体限制内最多 10,000 条。每条 Cookie 需要 `name`、`value` 和 `domain`；`path` 默认为 `/`。
     </ParamField>
@@ -60,15 +74,7 @@ curl --fail-with-body --silent --show-error --max-time 65 \
   -X POST 'https://api.adscrawl.net/cloud-browsers' \
   -H 'x-api-key: <api-key>' \
   -H 'content-type: application/json' \
-  --data '{
-  "remark": "work profile",
-  "browserSettings": {
-    "viewport": {
-      "width": 1440,
-      "height": 900
-    }
-  }
-}'
+  --data '{}'
 ```
 
 ```javascript JavaScript
@@ -175,6 +181,9 @@ console.log("Stopped; the saved profile remains", id);
 | `timezoneId` | IANA 时区，例如 Asia/Shanghai。 |
 | `countryCode` | 托管代理地区，例如 US 或 GLOBAL；与 proxy 二选一。 |
 | `proxy` | 包含 server URL 的对象；凭据放在独立的 username、password 字段。 |
+| `userAgent` | 自定义 UA 字符串，优先于默认选择。 |
+| `userAgentMode` | `"custom"` 或 `"random"`。 |
+| `userAgentOs` | `"windows"`、`"macos"` 或 `"linux"`；创建云浏览器时，未指定 UA 身份和操作系统则默认选择桌面 Linux UA。 |
 | `cookies` | Cookie 数组，每个包含 name、value、domain；path 默认 /。 |
 | `fingerprint` | 浏览器指纹设置对象。 |
 

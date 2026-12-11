@@ -57,16 +57,20 @@ description: "AdsCrawl 所有端点共享的可复用 Schema 参考定义，涵�
 </ParamField>
 
 <ParamField body="userAgent" type="string">
-  覆盖默认的 User-Agent 字符串。
+  自定义 User-Agent 字符串。创建云浏览器配置时，显式指定的 UA 优先于默认 Linux UA 选择。
 </ParamField>
 
 <ParamField body="userAgentMode" type='"custom" | "random"'>
   设置为 `"random"` 可让服务器从其库中选择 User-Agent。未提供 User-Agent 的请求默认使用 `"random"`。
 </ParamField>
 
-<ParamField body="userAgentOs" type='"windows" | "macos"'>
-  随机 User-Agent 模式使用的操作系统。默认为 `"windows"`。
+<ParamField body="userAgentOs" type='"windows" | "macos" | "linux"'>
+  随机 User-Agent 模式使用的操作系统。创建云浏览器时，若未指定 UA 身份且省略 `browserSettings.userAgentOs`，默认为 `"linux"`，自动选择桌面 Linux UA。显式指定的操作系统或自定义 UA 优先。
 </ParamField>
+
+<Note>
+  `POST /cloud-browsers` 和 `POST /dashboard/cloud-browsers` 的最小请求体均为 `{}`。未指定 UA 身份及 `browserSettings.userAgentOs` 时，自动选择桌面 Linux UA，并将选定的 UA、来源 ID 和 Client Hints 保存到档案。
+</Note>
 
 <ParamField body="fingerprint" type="object">
   浏览器指纹设置。在 CDP 上下文中省略时，`canvas` 和 `webGlImage` 默认为 `"real"`，其他信号使用一致的随机化配置。请参阅下方的 [`fingerprint` schema](#fingerprint)。
