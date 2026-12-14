@@ -1,6 +1,6 @@
 ---
 title: "AdsCrawl JavaScript 和 TypeScript SDK"
-description: "安装并使用 AdsCrawl JavaScript SDK 获取渲染内容、截图、结构化数据和远程 CDP 浏览器会话。Node.js 20+，零运行时依赖。"
+description: "安装并使用 AdsCrawl JavaScript SDK 获取渲染内容、截图、结构化数据和 Headless Browser 会话。Node.js 20+，零运行时依赖。"
 sidebarTitle: "JavaScript"
 ---
 
@@ -208,7 +208,7 @@ console.log(inspection.candidates);
 
 使用 `actions` 进行点击、输入、滚动和等待，使用 `waitFor` 等待可见的 CSS 选择器或文本出现。有关模板特定的要求，请参阅 [API 参考](/zh/api-reference/spa-extract)。
 
-## 远程 CDP 浏览器
+## Headless Browser
 
 通过 CDP 将 Playwright 浏览器连接到 AdsCrawl 远程会话：
 
@@ -260,7 +260,7 @@ try {
 }
 ```
 
-`cdp.list()` 返回 `{ ok, data }`。`cdp.liveToken(sessionId)` 返回一个有效期为 30 秒的单次使用实时控制 URL。将所有连接 URL 视为机密，不要记录它们。
+`cdp.list()` 返回 `{ ok, data }`。Headless Browser 的 Live 仅供预览，脚本通过 CDP 操作浏览器。需要人工操作时，请使用 [Cloud Browser](/zh/guides/cloud-browser-sessions) 启动任务。将所有连接 URL 视为机密，不要记录它们。
 
 ## 持久化云浏览器
 

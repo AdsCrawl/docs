@@ -1,6 +1,6 @@
 ---
 title: "PHP SDK for AdsCrawl"
-description: "安装并使用 AdsCrawl PHP SDK 获取渲染内容、截图、结构化数据并管理远程 CDP 会话。支持 PHP 8.1+，仅需标准 JSON 和 cURL 扩展。"
+description: "安装并使用 AdsCrawl PHP SDK 获取渲染内容、截图、结构化数据并管理 Headless Browser 会话。支持 PHP 8.1+，仅需标准 JSON 和 cURL 扩展。"
 sidebarTitle: "PHP"
 ---
 
@@ -158,7 +158,7 @@ $inspection = $client->spa->inspect(['url' => 'https://www.adscrawl.net']);
 print_r($inspection['candidates']);
 ```
 
-## 远程 CDP 浏览器
+## Headless Browser
 
 ```php
 <?php

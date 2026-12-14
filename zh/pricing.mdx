@@ -4,11 +4,11 @@ sidebarTitle: "价格"
 description: "对比免费版、Hobby、Starter 和 Pro 套餐。选择适合你自动化需求的积分额度、云浏览器配置数量和 API 密钥数量。"
 ---
 
-AdsCrawl 的 API 任务、Remote CDP 与 Cloud Browser 共用一份积分余额。所有套餐包含标准动态代理，不额外扣流量积分。可先用 Free 验证工作流，团队持续使用推荐 Starter。
+AdsCrawl 的 API 任务、Headless Browser 与 Cloud Browser 共用一份积分余额。所有套餐包含标准动态代理，不额外扣流量积分。可先用 Free 验证工作流，团队持续使用推荐 Starter。
 
 ## 套餐
 
-| 套餐 | 月费（美元） | 积分 | API / CDP 共享并发 | Cloud 同时运行数 | 可保存配置 | API Key 数 |
+| 套餐 | 月费（美元） | 积分 | API / Headless Browser 共享并发 | Cloud 同时运行数 | 可保存配置 | API Key 数 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Free | $0 | 一次性 500 | 2 | 1 | 1 | 1 |
 | Hobby | <del>&#36;12</del> <strong>&#36;9</strong> | 每月 10,000 | 10 | 3 | 20 | 3 |
@@ -21,9 +21,9 @@ AdsCrawl 的 API 任务、Remote CDP 与 Cloud Browser 共用一份积分余额�
 
 ## 浏览器运行费用
 
-Remote CDP 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。
+Headless Browser 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。
 
-| 套餐 | Remote CDP 小时 | CDP 均摊美元 / 小时 | Cloud Browser 小时 | Cloud 均摊美元 / 小时 |
+| 套餐 | Headless Browser 小时 | Headless Browser 均摊美元 / 小时 | Cloud Browser 小时 | Cloud 均摊美元 / 小时 |
 | --- | --- | --- | --- | --- |
 | Free | 4.17（250 分钟） | 免费体验 | 0.42（25 分钟） | 免费体验 |
 | Hobby | 83.33 | $0.108 | 8.33 | $1.08 |
@@ -42,16 +42,16 @@ Remote CDP 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从
 | 全页截图 | 10 积分 / 交付图片 |
 | 标准自动化模板 | 10 积分 / 交付任务 |
 | 批量抓取 | 页面单价 × 交付页数 |
-| Remote CDP | 每实例每分钟 2 积分，向上取整 |
+| Headless Browser | 每实例每分钟 2 积分，向上取整 |
 | Cloud Browser | 每实例每分钟 20 积分，向上取整 |
 
 基础网页获取每页 1 积分，渲染网页提取每页 5 积分，视口截图每张 5 积分，全页截图每张 10 积分，标准自动化模板每任务 10 积分；复杂模板单独报价。托管任务执行前预留积分，按实际交付结算；平台失败且未交付约定结果时释放预留，约定内的内部 CDP 与重试不重复收费。 批量执行前确认最大页数与积分预算。标准动态代理不额外扣流量积分；使用自有代理时，其供应商可能另收费。
 
 ## 并发与停止
 
-同一账号所有 API Key 共享额度。API 任务与临时 Remote CDP 共用执行池，Cloud Browser 使用独立运行池。保存配置不占运行名额，Remote CDP 的轻量调试预览不会自动升级为 Cloud 费率。
+同一账号所有 API Key 共享额度。API 任务与Headless Browser 临时会话共用执行池，Cloud Browser 使用独立运行池。保存配置不占运行名额，Headless Browser 的轻量调试预览不会自动升级为 Cloud 费率。
 
-关闭 Live 或断开 CDP 不等于停止浏览器。请停止 Cloud Browser 或删除临时 CDP 会话，并确认服务端释放资源。余额用尽后停止执行，不自动超额扣款。
+Headless Browser 的 Live 仅供预览，Cloud Browser 的 Live 支持人工接管。关闭 Live 或断开 CDP 不等于停止浏览器。请停止 Cloud Browser 或删除 Headless Browser 临时会话，并确认服务端释放资源。余额用尽后停止执行，不自动超额扣款。
 
 ## 管理套餐
 

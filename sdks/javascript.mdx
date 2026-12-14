@@ -1,6 +1,6 @@
 ---
 title: "JavaScript and TypeScript SDK for AdsCrawl"
-description: "Install and use the AdsCrawl JavaScript SDK to fetch rendered content, screenshots, structured data, and remote CDP browser sessions. Node.js 20+, zero runtime dependencies."
+description: "Install and use the AdsCrawl JavaScript SDK to fetch rendered content, screenshots, structured data, and Headless Browser sessions. Node.js 20+, zero runtime dependencies."
 sidebarTitle: "JavaScript"
 ---
 
@@ -208,7 +208,7 @@ console.log(inspection.candidates);
 
 Use `actions` for clicks, input, scrolling, and waits, and `waitFor` for a visible selector or text. See the [API reference](/api-reference/spa-extract) for template-specific requirements.
 
-## Remote CDP browsers
+## Headless Browser
 
 Connect a Playwright browser over CDP to an AdsCrawl remote session:
 
@@ -260,7 +260,7 @@ try {
 }
 ```
 
-`cdp.list()` returns `{ ok, data }`. `cdp.liveToken(sessionId)` returns a single-use live-control URL valid for 30 seconds. Treat all connection URLs as secrets and do not log them.
+`cdp.list()` returns `{ ok, data }`. Headless Browser Live is read-only. Use CDP for scripted actions. For manual input, start the task in [Cloud Browser](/guides/cloud-browser-sessions). Treat all connection URLs as secrets and do not log them.
 
 ## Persistent cloud browsers
 

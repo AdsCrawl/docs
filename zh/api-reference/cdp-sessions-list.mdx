@@ -1,5 +1,5 @@
 ---
-title: "列出 CDP 会话"
+title: "列出 Headless Browser CDP 会话"
 sidebarTitle: "列出会话"
 description: "获取与你的 API 密钥关联的所有活跃 CDP 会话列表，包括会话 ID、过期时间和 CDP 基础 URL。"
 api: "GET /cdp/sessions"
@@ -27,7 +27,7 @@ playground: "interactive"
     </ResponseField>
 
     <ResponseField name="cdpBaseUrl" type="string">
-      此会话的完整 base URL。直接传递给 `playwright.connectOverCDP()`。它已经包含作为查询参数的数据令牌，不要替换或追加你的 API 密钥。
+      此会话的完整 base URL。直接传递给 `chromium.connectOverCDP()`。它已经包含作为查询参数的数据令牌，不要替换或追加你的 API 密钥。
     </ResponseField>
   </Expandable>
 </ResponseField>

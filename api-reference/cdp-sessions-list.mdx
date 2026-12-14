@@ -1,5 +1,5 @@
 ---
-title: "List CDP Sessions"
+title: "List Headless Browser CDP sessions"
 sidebarTitle: "List Sessions"
 description: "Retrieve all active CDP sessions associated with your API key, including session IDs, expiry times, and CDP base URLs."
 api: "GET /cdp/sessions"
@@ -27,7 +27,7 @@ List all active CDP sessions associated with your API key.
     </ResponseField>
 
     <ResponseField name="cdpBaseUrl" type="string">
-      Fully formed base URL for this session. Pass it directly to `playwright.connectOverCDP()`. It already contains the data token as a query parameter: do not replace or append your API key.
+      Fully formed base URL for this session. Pass it directly to `chromium.connectOverCDP()`. It already contains the data token as a query parameter: do not replace or append your API key.
     </ResponseField>
   </Expandable>
 </ResponseField>

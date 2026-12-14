@@ -1,10 +1,10 @@
 ---
-title: "Automate Browsers with Playwright via Remote CDP Sessions"
+title: "Automate Headless Browser with Playwright over CDP"
 sidebarTitle: "Playwright Automation"
-description: "Connect Playwright or Puppeteer to a remote AdsCrawl cloud browser over CDP to run full multi-step automation through residential proxies."
+description: "Run multi-step automation in a temporary Headless Browser session using Playwright or Puppeteer."
 ---
 
-Connect Playwright or Puppeteer to a dedicated cloud browser over the Chrome DevTools Protocol (CDP) for multi-step automation that goes beyond single-page fetching. AdsCrawl provisions a real Chromium instance behind a residential proxy, returns a `cdpBaseUrl` you connect to directly, and charges only for the time the session is active.
+Headless Browser provides a temporary Chromium session for CDP automation. Its Live preview is read-only. To click or type in Live or reuse a saved profile, choose [Cloud Browser](/concepts/cloud-browsers).
 
 ## Full automation flow
 
@@ -47,7 +47,7 @@ Connect Playwright or Puppeteer to a dedicated cloud browser over the Chrome Dev
     Read DOM content, take screenshots, capture network responses, or export cookies and storage — whatever your automation needs.
   </Step>
   <Step title="Close the browser and delete the session">
-    Call `browser.close()` to release Playwright's connection, then `DELETE /cdp/sessions/:sessionId` to terminate the cloud browser and stop billing.
+    Call `browser.close()` to release Playwright's connection, then `DELETE /cdp/sessions/:sessionId` to terminate the Headless Browser session and stop billing.
   </Step>
 </Steps>
 
@@ -152,7 +152,7 @@ requests.delete(
 
 ## Session limits and 429 errors
 
-Temporary Remote CDP sessions and API tasks share account execution limits across all API keys (Free 2, Hobby 10, Starter 30, Pro 80). Attempting to create a new session when the limit is reached returns `429`:
+Temporary Headless Browser sessions and API tasks share account execution limits across all API keys (Free 2, Hobby 10, Starter 30, Pro 80). Attempting to create a new session when the limit is reached returns `429`:
 
 ```json
 {

@@ -1,10 +1,10 @@
 ---
 title: "AdsCrawl REST API 简介"
 sidebarTitle: "简介"
-description: "介绍 AdsCrawl REST API 的基础请求地址、认证方式（通过 x-api-key 请求头传递）、JSON 请求体格式、积分消耗计费规则、常见 HTTP 状态码含义与处理建议，以及指向浏览器任务、远程 CDP 和云浏览器所有接口分组和模型定义的快捷导航链接。"
+description: "介绍 AdsCrawl REST API 的基础请求地址、认证方式（通过 x-api-key 请求头传递）、JSON 请求体格式、积分消耗计费规则、常见 HTTP 状态码含义与处理建议，以及指向浏览器任务、Headless Browser 和云浏览器所有接口分组和模型定义的快捷导航链接。"
 ---
 
-AdsCrawl REST API 支持以编程方式渲染网页、截取屏幕截图、提取 SPA 数据、管理远程 CDP 会话以及启动持久化云浏览器。本页介绍基础请求地址、认证方式、积分计费规则、常见 HTTP 状态码，以及所有接口分组的入口。
+AdsCrawl REST API 支持以编程方式渲染网页、截取屏幕截图、提取 SPA 数据、管理 Headless Browser 会话以及启动持久化云浏览器。本页介绍基础请求地址、认证方式、积分计费规则、常见 HTTP 状态码，以及所有接口分组的入口。
 
 ## 基础地址
 
@@ -36,12 +36,12 @@ content-type: application/json
 | 全页截图 | 10 积分 / 交付图片 |
 | 标准自动化模板 | 10 积分 / 交付任务 |
 | 批量抓取 | 页面单价 × 交付页数 |
-| Remote CDP | 每实例每分钟 2 积分，向上取整 |
+| Headless Browser | 每实例每分钟 2 积分，向上取整 |
 | Cloud Browser | 每实例每分钟 20 积分，向上取整 |
 
 基础网页获取每页 1 积分，渲染网页提取每页 5 积分，视口截图每张 5 积分，全页截图每张 10 积分，标准自动化模板每任务 10 积分；复杂模板单独报价。托管任务执行前预留积分，按实际交付结算；平台失败且未交付约定结果时释放预留，约定内的内部 CDP 与重试不重复收费。
 
-Remote CDP 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。
+Headless Browser 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。
 
 ## 常见状态码
 
@@ -70,12 +70,12 @@ Remote CDP 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从
     通过住宅代理和随机指纹渲染 HTML、截取屏幕截图并提取 SPA 数据。
   </Card>
 
-  <Card title="远程 CDP" icon="terminal" href="/zh/api-reference/cdp-sessions">
-    创建并管理远程 Chrome DevTools Protocol 会话，实现底层浏览器控制。
+  <Card title="Headless Browser CDP" icon="terminal" href="/zh/api-reference/cdp-sessions">
+    通过 CDP 操作临时会话。Live 仅支持预览。
   </Card>
 
   <Card title="云浏览器" icon="cloud" href="/zh/api-reference/cloud-browsers-list">
-    保存、启动、开启和停止带有实时交互式查看器的持久化云浏览器配置文件。
+    复用已保存的配置，在同一会话中使用 CDP 自动化和 Live 人工接管。
   </Card>
 
   <Card title="模型定义" icon="code" href="/zh/api-reference/schemas">

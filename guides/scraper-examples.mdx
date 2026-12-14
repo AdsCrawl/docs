@@ -12,7 +12,7 @@ description: "Run and customize AdsCrawl's Python scraper examples for search, p
   </Card>
 
   <Card title="Python SDK" icon="python" href="/sdks/python">
-    Learn about authentication, API methods, and remote CDP sessions.
+    Learn about authentication, API methods, and Headless Browser sessions.
   </Card>
 </CardGroup>
 
@@ -229,4 +229,4 @@ The last command uses credits. Default CI runs offline checks; a selected scrape
 | `TIMEOUT` or `SELECTOR_NOT_FOUND` | Check whether the site has changed its DOM or loading behavior. Review the site's selectors and bounded wait settings. |
 | `CLEANUP_FAILED` | Inspect active CDP sessions and close the sessions belonging to this run before retrying. |
 
-The shared transport does not automatically retry billable requests. Some site modules contain their own retry loops; inspect the module before increasing the workload. See [credits and limits](/credits-and-limits), [remote CDP](/concepts/remote-cdp), and the repository's [transport notes](https://github.com/AdsCrawl/adscrawl-scrapers/blob/main/docs/MIGRATION.md).
+The shared transport does not automatically retry billable requests. Some site modules contain their own retry loops; inspect the module before increasing the workload. See [credits and limits](/credits-and-limits), [Headless Browser](/concepts/remote-cdp), and the repository's [transport notes](https://github.com/AdsCrawl/adscrawl-scrapers/blob/main/docs/MIGRATION.md).

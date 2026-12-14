@@ -121,14 +121,14 @@ PY
 
 ### 需要时使用保存的配置
 
-通过 POST /cloud-browsers/{id}/start 启动现有 Cloud Browser。运行后，若返回 runtime.cdpBaseUrl，它已是可用于 BU_CDP_WS 的 wss:// 地址。通过官方 stop 接口停止，并确认 runtime.status=stopped。临时 CDP 会话不会继承配置中的 Cookie。
+通过 POST /cloud-browsers/{id}/start 启动现有 Cloud Browser。运行后，若返回 runtime.cdpBaseUrl，它已是可用于 BU_CDP_WS 的 wss:// 地址。通过官方 stop 接口停止，并确认 runtime.status=stopped。Headless Browser 临时会话不会继承配置中的 Cookie。
 
 ## 选择合适的工作流
 
 | 任务 | 使用方式 |
 | --- | --- |
 | 单次 HTML、Markdown、JSON 或截图 | adscrawl-browser 或 HTTP API |
-| 多步临时交互 | Harness + Remote CDP |
+| 多步临时交互 | Harness + Headless Browser |
 | 保存 Cookie 与 Live 人工接管 | Harness + Cloud Browser 配置 |
 | 官方 MCP 工具循环 | AdsCrawl MCP：browser_open 到 browser_close |
 
@@ -139,15 +139,15 @@ PY
 - Browser Harness 由 Browser Use 维护，采用 MIT 许可。AdsCrawl 独立维护本集成，它不是 Browser Use 官方产品，也不连接 Browser Use Cloud。
 - 本集成不配置 BU_BROWSER_ID、BROWSER_USE_API_KEY，也不调用 start_remote_daemon / stop_remote_daemon。AdsCrawl 文件租约属于独立机制，Harness 上传下载兼容性尚未验证。
 
-https://api.adscrawl.net/mcp 的 AdsCrawl MCP 与 https://docs.adscrawl.net/mcp 的文档搜索是独立服务，browser-harness-mcp 也不是 AdsCrawl MCP。Remote CDP 价格请查看当前账单与用量，不要套用 Cloud Browser 的价格。
+https://api.adscrawl.net/mcp 的 AdsCrawl MCP 与 https://docs.adscrawl.net/mcp 的文档搜索是独立服务，browser-harness-mcp 也不是 AdsCrawl MCP。Headless Browser 价格请查看当前账单与用量，不要套用 Cloud Browser 的价格。
 
 <Columns cols={2}>
   <Card title="Browser Skills" href="/zh/guides/browser-skills">安装可选的站点指南。</Card>
   <Card title="GitHub" href="https://github.com/AdsCrawl/adscrawl-harness">源码、参考文档与会话助手。</Card>
 </Columns>
 
-[Remote CDP](/zh/concepts/remote-cdp) · [Cloud Browser](/zh/guides/cloud-browser-sessions) · [CDP 文件传输](/zh/guides/cloud-browser-cdp-files)
+[Headless Browser](/zh/concepts/remote-cdp) · [Cloud Browser](/zh/guides/cloud-browser-sessions) · [CDP 文件传输](/zh/guides/cloud-browser-cdp-files)
 
 ## 运行费用
 
-Remote CDP 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。 标准动态代理已包含，所有 Key 共享账号的 API / CDP 并发额度。
+Headless Browser 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。 标准动态代理已包含，所有 Key 共享账号的 API / Headless Browser 并发额度。

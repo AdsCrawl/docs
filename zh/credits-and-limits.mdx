@@ -1,6 +1,6 @@
 ---
 title: "AdsCrawl 积分、速率限制和并发上限"
-sidebarTitle: "Credits & Limits"
+sidebarTitle: "积分与限制"
 description: "了解 AdsCrawl 积分的消耗方式、速率限制与并发上限的生效机制，以及哪些错误代码表示计费或容量问题。"
 ---
 
@@ -16,12 +16,12 @@ description: "了解 AdsCrawl 积分的消耗方式、速率限制与并发上�
 | 全页截图 | 10 积分 / 交付图片 |
 | 标准自动化模板 | 10 积分 / 交付任务 |
 | 批量抓取 | 页面单价 × 交付页数 |
-| Remote CDP | 每实例每分钟 2 积分，向上取整 |
+| Headless Browser | 每实例每分钟 2 积分，向上取整 |
 | Cloud Browser | 每实例每分钟 20 积分，向上取整 |
 
 基础网页获取每页 1 积分，渲染网页提取每页 5 积分，视口截图每张 5 积分，全页截图每张 10 积分，标准自动化模板每任务 10 积分；复杂模板单独报价。托管任务执行前预留积分，按实际交付结算；平台失败且未交付约定结果时释放预留，约定内的内部 CDP 与重试不重复收费。
 
-Remote CDP 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。
+Headless Browser 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。
 
 标准动态代理已包含，不额外扣流量积分。所有功能共用余额；余额用尽后停止执行，不自动超额扣款。
 
@@ -33,15 +33,15 @@ AdsCrawl 对每个 API 密钥执行速率限制，以保护服务稳定性。超
   收到 429 响应时，请实现**指数退避**策略。初始延迟 1 秒，每次重试加倍，直至合理上限（例如 30 秒），然后放弃。
 </Tip>
 
-### API / CDP 共享并发
+### API / Headless Browser 共享并发
 
-API 任务与临时 Remote CDP 共用账号执行池，Free、Hobby、Starter、Pro 分别为 2、10、30、80。所有 API Key 共享该额度，增加 Key 不会扩大并发。批量任务按实际并行执行单元占位。达到上限时释放现有会话并采用有限退避；`SESSIONS_PER_API_KEY_LIMIT_REACHED` 等限流错误也不能通过换 Key 绕过账号上限。
+API 任务与Headless Browser 临时会话共用账号执行池，Free、Hobby、Starter、Pro 分别为 2、10、30、80。所有 API Key 共享该额度，增加 Key 不会扩大并发。批量任务按实际并行执行单元占位。达到上限时释放现有会话并采用有限退避；`SESSIONS_PER_API_KEY_LIMIT_REACHED` 等限流错误也不能通过换 Key 绕过账号上限。
 
 ## 并发限制
 
 ### 云浏览器并发
 
-每个用户账户都有一个 `runningLimit`，即同一时间内可处于活跃状态（`starting`、`running` 或 `stopping` 状态）的云浏览器会话数量上限。Free、Hobby、Starter、Pro 的 Cloud 运行上限分别为 1、3、8、20，与 API / CDP 共享池分开。
+每个用户账户都有一个 `runningLimit`，即同一时间内可处于活跃状态（`starting`、`running` 或 `stopping` 状态）的云浏览器会话数量上限。Free、Hobby、Starter、Pro 的 Cloud 运行上限分别为 1、3、8、20，与 API / Headless Browser 共享池分开。
 
 你可以随时通过 `GET /cloud-browsers` 查看当前使用情况：
 

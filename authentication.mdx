@@ -74,7 +74,7 @@ Open the returned `runtime.connectUrl` in a browser signed in as the profile own
 
 ## Data tokens (CDP WebSocket access)
 
-When you create a CDP session, the `201` response includes a `cdpBaseUrl` that already contains an embedded data token:
+When you create a Headless Browser CDP session, the `201` response includes a `cdpBaseUrl` that already contains an embedded data token:
 
 ```json
 {
@@ -90,7 +90,7 @@ Pass `cdpBaseUrl` directly to Playwright's `connectOverCDP`. The data token in t
   Do **not** replace the data token in `cdpBaseUrl` with your API key. The data token is a separate, session-scoped credential. Substituting your API key will result in a `401` error.
 </Warning>
 
-For live browser control, use `POST /cdp/live-token` (authenticated with your API key) to obtain a short-lived `controlToken`. This single-use token expires after 30 seconds and authorizes one WebSocket connection to `WSS /cdp/live/:sessionId`.
+Headless Browser Live is read-only. Use CDP for scripted actions. For manual input, start the task in [Cloud Browser](/guides/cloud-browser-sessions).
 
 ## Error reference
 

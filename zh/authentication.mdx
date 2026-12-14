@@ -78,7 +78,7 @@ curl --fail-with-body -sS \
 
 ## 数据令牌（CDP WebSocket 访问）
 
-当你创建 CDP 会话时，`201` 响应包含一个已经嵌入了数据令牌的 `cdpBaseUrl`：
+当你创建 Headless Browser CDP 会话时，`201` 响应包含一个已经嵌入了数据令牌的 `cdpBaseUrl`：
 
 ```json
 {
@@ -94,7 +94,7 @@ curl --fail-with-body -sS \
   **不要** 用 API 密钥替换 `cdpBaseUrl` 中的数据令牌。数据令牌是一个单独的、会话范围的凭证。替换为你的 API 密钥将导致 `401` 错误。
 </Warning>
 
-对于实时浏览器控制，使用你的 API 密钥认证的 `POST /cdp/live-token` 获取短期有效的 `controlToken`。此一次性令牌在 30 秒后过期，并授权一次到 `WSS /cdp/live/:sessionId` 的 WebSocket 连接。
+Headless Browser 的 Live 仅供预览，脚本通过 CDP 操作浏览器。需要人工操作时，请使用 [Cloud Browser](/zh/guides/cloud-browser-sessions) 启动任务。
 
 ## 错误参考
 

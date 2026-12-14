@@ -1,10 +1,10 @@
 ---
-title: "Remote CDP：将任意 CDP 客户端连接到云浏览器"
-sidebarTitle: "Remote CDP"
-description: "启动专属的云端 Chromium 会话，并通过 Playwright、Puppeteer 或原始 CDP 连接，全托管，无需基础设施。"
+title: "Headless Browser：通过 CDP 自动化操作临时浏览器"
+sidebarTitle: "Headless Browser"
+description: "用 Playwright 或 Puppeteer 通过 CDP 操作临时 Chromium 会话。Live 仅支持只读预览。"
 ---
 
-Remote CDP 为你提供一个专属的托管 Chromium 会话，你可以使用任何兼容 CDP 的自动化库进行连接。通过 API 创建会话，获取 `cdpBaseUrl`，然后直接将其传给 `playwright.connectOverCDP()` 或 Puppeteer 的 `connect()`。从此，你所熟悉的所有 Playwright 或 Puppeteer API 都会像在本地一样工作：导航、点击、填写表单、拦截网络请求、提取数据，而 AdsCrawl 负责处理浏览器基础设施、代理和指纹。
+Headless Browser 提供临时 Chromium 会话，通过 CDP 执行脚本，Live 仅供预览，无法手动点击或输入。要复用配置或在 Live 中人工接管，请使用 [Cloud Browser](/zh/concepts/cloud-browsers)。
 
 ## 工作原理
 
@@ -39,7 +39,7 @@ Remote CDP 为你提供一个专属的托管 Chromium 会话，你可以使用�
     ```
   </Step>
   <Step title="使用 Playwright 或 Puppeteer 连接">
-    直接将 `cdpBaseUrl` 传入你的自动化库，无需额外配置。
+    将返回的 `cdpBaseUrl` 传给 Playwright 的 `chromium.connectOverCDP()`。使用 Puppeteer 时，通过 [CDP 发现接口](/zh/api-reference/cdp-sessions-version) 获取 WebSocket 地址。
 
     <CodeGroup>
 
@@ -104,10 +104,10 @@ Remote CDP 为你提供一个专属的托管 Chromium 会话，你可以使用�
 
 ## 安全模型
 
-Remote CDP 使用两个独立的令牌来保护你的会话：
+使用会话的数据令牌进行 CDP 自动化。
 
 - **Data token** — 嵌入在 `cdpBaseUrl` 中，用于所有 CDP WebSocket 连接和发现请求。此令牌长期有效（与会话生命周期一致），权限范围为通过 CDP 读取和控制浏览器。
-- **Control token** (`controlToken`) — 由 `POST /cdp/live-token` 签发的单次使用令牌，用于实时交互式查看器访问。它在 **30 秒**后过期，且只能使用一次。每次需要打开实时查看器时，请请求新的 control token。
+- **Live 预览**只读，不接受鼠标或键盘输入。
 
 <Warning>
   切勿将 data token 或 API key 放入客户端代码、终端用户可访问的浏览器 URL 或公共日志中。请像对待 API key 一样保护 data token。
@@ -124,24 +124,24 @@ Remote CDP 使用两个独立的令牌来保护你的会话：
 
 随时可以通过 `GET /cdp/sessions` 查询活跃会话，或通过 `DELETE /cdp/sessions/:sessionId` 删除特定会话。
 
-## Remote CDP 与 Cloud Browsers 的区别
+## Headless Browser 与 Cloud Browser 的区别
 
-Remote CDP 会话是**临时的**，不保存任何配置文件，所有浏览器状态（cookies、local storage、历史记录）在会话结束时都会被丢弃。当你需要一个有状态的脚本会话，但不需要长期配置文件持久化时，请使用 Remote CDP。
+Headless Browser 会话是**临时的**，不保存任何配置文件，所有浏览器状态（cookies、local storage、历史记录）在会话结束时都会被丢弃。当你需要一个有状态的脚本会话，但不需要长期配置文件持久化时，请使用 Headless Browser。
 
-如果你需要保存浏览器配置文件，使 cookies、指纹设置和代理配置在多个会话之间持久化，请改用 [Cloud Browsers](/zh/concepts/cloud-browsers)。
+[Cloud Browser](/zh/concepts/cloud-browsers) 可跨次运行保留配置，支持在同一会话中通过 CDP 执行脚本、通过 Live 人工接管。
 
 ## API 参考
 
 <CardGroup cols={2}>
-  <Card title="CDP Sessions" icon="browser" href="/zh/api-reference/cdp-sessions">
+  <Card title="Headless Browser CDP" icon="browser" href="/zh/api-reference/cdp-sessions">
     创建、列出和删除专属 CDP 会话。
   </Card>
 
-  <Card title="CDP Live Token" icon="key" href="/zh/api-reference/cdp-live-token">
-    签发单次使用的 control token 用于实时交互式查看器访问。
+  <Card title="Live 只读预览" icon="eye" href="/zh/api-reference/cdp-live-token">
+    了解预览范围，以及何时需要改用 Cloud Browser 人工接管。
   </Card>
 </CardGroup>
 
 ## 计费与并发
 
-Remote CDP 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。 API 任务与临时 Remote CDP 共享账号并发，所有 Key 共用上限。标准动态代理已包含。详见[积分与限制](/zh/credits-and-limits)。
+Headless Browser 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。API 任务与Headless Browser 临时会话共享账号并发，所有 Key 共用上限。标准动态代理已包含。详见[积分与限制](/zh/credits-and-limits)。

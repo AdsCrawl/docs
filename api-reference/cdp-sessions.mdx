@@ -1,12 +1,12 @@
 ---
-title: "Create CDP Session"
+title: "Create a Headless Browser CDP session"
 sidebarTitle: "Create Session"
-description: "Launch a dedicated Chromium instance and receive a CDP base URL with an embedded data token for authenticated browser control."
+description: "Start a temporary Chromium session and connect over CDP without creating a saved browser profile."
 api: "POST /cdp/sessions"
 playground: "interactive"
 ---
 
-Create a new dedicated CDP session. The server starts a Chromium instance, applies your `browserSettings`, and returns a `cdpBaseUrl` you can pass directly to `playwright.connectOverCDP()` or use for manual CDP discovery.
+The server applies `browserSettings` and returns `cdpBaseUrl`. Use Playwright’s `chromium.connectOverCDP()` with the returned `cdpBaseUrl`. For Puppeteer, use [CDP discovery](/api-reference/cdp-sessions-version) to obtain the WebSocket URL. Headless Browser Live is read-only. Use CDP for scripted actions. For manual input, start the task in [Cloud Browser](/guides/cloud-browser-sessions).
 
 <ParamField body="idleTimeoutMs" type="number">
   Milliseconds of inactivity before the session is terminated. Values above the server cap are silently clamped.
@@ -187,7 +187,7 @@ Create a new dedicated CDP session. The server starts a Chromium instance, appli
 </ResponseField>
 
 <ResponseField name="cdpBaseUrl" type="string">
-  Fully formed base URL for this session. Pass it directly to `playwright.connectOverCDP()`. It already contains the data token as a query parameter: do not replace or append your API key.
+  Fully formed base URL for this session. Pass it directly to `chromium.connectOverCDP()`. It already contains the data token as a query parameter: do not replace or append your API key.
 </ResponseField>
 
 <Note>
@@ -258,4 +258,4 @@ curl -sS -X POST "https://api.adscrawl.net/cdp/sessions" \
 
 ## Billing and concurrency
 
-Remote CDP costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Remote CDP or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot. API tasks and temporary Remote CDP share account concurrency across all keys. Standard rotating proxies are included. See [credits and limits](/credits-and-limits).
+Headless Browser costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Headless Browser or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot. API tasks and Headless Browser sessions share account concurrency across all keys. Standard rotating proxies are included. See [credits and limits](/credits-and-limits).

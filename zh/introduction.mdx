@@ -1,6 +1,6 @@
 ---
 title: "AdsCrawl：面向爬虫的浏览器自动化 API"
-sidebarTitle: "Introduction"
+sidebarTitle: "简介"
 description: "AdsCrawl 是一款面向开发者的浏览器自动化 API，支持通过住宅代理获取渲染后的 HTML、结构化数据、截图以及完整的 CDP 会话。"
 ---
 
@@ -13,8 +13,8 @@ AdsCrawl 通过统一的基础 URL（`https://api.adscrawl.net`）提供五项�
 - **HTML 提取** —— 从任意 URL 获取完整渲染后的 HTML，或提取页面/文章 Markdown，以及可通过 prompt 和 schema 配置的结构化 JSON。
 - **结构化数据提取** —— 通过 CSS 选择器或拦截的网络响应，从动态单页应用中提取特定字段。此外还提供针对热门目标的预置站点模板。
 - **截图** —— 捕获整页 PNG 截图，或通过 CSS 选择器截取单个元素。
-- **远程 CDP** —— 创建专属 Chromium 会话，通过 Chrome DevTools Protocol 连接 Playwright 或 Puppeteer，实现脚本化的多步浏览器自动化。
-- **云浏览器（Cloud Browsers）** —— 使用你自己的代理和 Cookie 启动持久化浏览器配置，在交互式查看器中实时浏览、停止会话，并在下次运行时复用已保存的配置。
+- **Headless Browser** —— 通过 CDP 连接 Playwright 或 Puppeteer，执行临时自动化任务。Live 仅供预览。
+- **Cloud Browser** —— 跨次运行复用配置，通过 CDP 执行脚本，随时在 Live 中人工接管同一会话。
 
 ## 文档导览
 
@@ -31,12 +31,12 @@ AdsCrawl 通过统一的基础 URL（`https://api.adscrawl.net`）提供五项�
     HTML 提取、结构化数据和截图，全部为同步执行并通过代理转发。
   </Card>
 
-  <Card title="远程 CDP" icon="plug" href="/zh/concepts/remote-cdp">
-    通过 CDP 将 Playwright 或 Puppeteer 连接到远程浏览器，实现完整自动化。
+  <Card title="Headless Browser" icon="plug" href="/zh/concepts/remote-cdp">
+    通过 CDP 执行临时任务，Live 仅供预览。
   </Card>
 
   <Card title="云浏览器" icon="cloud" href="/zh/concepts/cloud-browsers">
-    持久化配置、实时查看器、按会话代理和可复用状态。
+    复用配置，通过 CDP 自动化操作，也可在 Live 中手动接管。
   </Card>
 
   <Card title="API 参考" icon="code" href="/zh/api-reference/html">
@@ -52,7 +52,7 @@ AdsCrawl 通过统一的基础 URL（`https://api.adscrawl.net`）提供五项�
 2. **浏览器渲染页面** —— AdsCrawl 启动一个 Chromium 实例，通过住宅代理路由流量，注入你指定的 Cookie 或指纹设置，并等待页面达到你请求的加载状态。
 3. **获取数据** —— HTML、Markdown、JSON 或 CDP 会话信息通过响应返回。截图接口返回带公开 PNG 地址的 JSON，随后通过 GET 下载图片，无需附带 API key。
 
-对于需要保持状态的工作流（例如脚本化导航、表单提交、多步登录流程），请使用远程 CDP 或云浏览器 API，它们可以在多个请求之间保持浏览器活跃。
+两款浏览器都支持 CDP。一次性任务可选 Headless Browser，需要在 Live 中手动操作或复用配置时请选择 Cloud Browser。
 
 <Note>
   住宅代理已内置于每个请求中。你可以通过特定的两位字母国家代码路由流量，使用 `GLOBAL` 在 15 个热门区域中动态选择，或提供你自己的自定义代理。无需额外订阅代理服务。

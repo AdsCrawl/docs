@@ -106,7 +106,7 @@
                 ]
               },
               {
-                "group": "Remote CDP",
+                "group": "Headless Browser CDP",
                 "pages": [
                   "api-reference/cdp-sessions",
                   "api-reference/cdp-sessions-list",
@@ -222,7 +222,7 @@
                 ]
               },
               {
-                "group": "远程 CDP",
+                "group": "Headless Browser CDP",
                 "pages": [
                   "zh/api-reference/cdp-sessions",
                   "zh/api-reference/cdp-sessions-list",

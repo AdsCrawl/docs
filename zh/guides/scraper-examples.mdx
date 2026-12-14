@@ -12,7 +12,7 @@ description: "安装和运行 AdsCrawl 的 Python 爬虫样例，采集搜索、
   </Card>
 
   <Card title="Python SDK" icon="python" href="/zh/sdks/python">
-    了解身份验证、API 方法和远程 CDP 会话。
+    了解身份验证、API 方法和 Headless Browser 会话。
   </Card>
 </CardGroup>
 
@@ -229,4 +229,4 @@ python -m pytest bing-scraper/test.py -v
 | `TIMEOUT` 或 `SELECTOR_NOT_FOUND` | 检查站点 DOM 和加载方式是否变化，再调整站点选择器与有上限的等待时间。 |
 | `CLEANUP_FAILED` | 检查活动 CDP 会话，关闭本次运行遗留的会话后再重试。 |
 
-公共传输层不会自动重试计费请求。部分站点模块自行实现了重试循环，增加任务量前应查看对应代码。更多信息见[额度与限制](/zh/credits-and-limits)、[远程 CDP](/zh/concepts/remote-cdp)和仓库[传输说明](https://github.com/AdsCrawl/adscrawl-scrapers/blob/main/docs/MIGRATION.md)。
+公共传输层不会自动重试计费请求。部分站点模块自行实现了重试循环，增加任务量前应查看对应代码。更多信息见[额度与限制](/zh/credits-and-limits)、[Headless Browser](/zh/concepts/remote-cdp)和仓库[传输说明](https://github.com/AdsCrawl/adscrawl-scrapers/blob/main/docs/MIGRATION.md)。

@@ -16,12 +16,12 @@ Every AdsCrawl plan comes with a credit allowance and a set of limits that gover
 | Full-page screenshot | 10 credits / delivered image |
 | Standard automation template | 10 credits / delivered task |
 | Batch scraping | Page rate × delivered pages |
-| Remote CDP | 2 credits / minute, rounded up per instance |
+| Headless Browser | 2 credits / minute, rounded up per instance |
 | Cloud Browser | 20 credits / minute, rounded up per instance |
 
 Basic web fetch costs 1 credit per page; rendered page extraction costs 5; viewport screenshots cost 5 per image; full-page screenshots cost 10; standard automation templates cost 10 per task. Complex templates are quoted separately. Managed tasks reserve credits before execution and settle against actual delivery. A platform failure with no agreed result releases the reservation. Included internal CDP and retries are not charged again.
 
-Remote CDP costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Remote CDP or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot.
+Headless Browser costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Headless Browser or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot.
 
 Standard rotating proxies are included without extra traffic credits. All products share one balance. Execution stops when credits run out, with no automatic overage charge.
 
@@ -33,15 +33,15 @@ AdsCrawl enforces per-key rate limits to protect service stability. When you exc
   Implement **exponential backoff** when you receive a 429 response. Start with a 1-second delay and double it on each retry, up to a reasonable maximum (for example, 30 seconds), before giving up.
 </Tip>
 
-### Shared API / CDP concurrency
+### Shared API / Headless Browser concurrency
 
-API tasks and temporary Remote CDP sessions share an account execution pool: 2 slots on Free, 10 on Hobby, 30 on Starter, and 80 on Pro. All API keys share these limits; more keys do not increase concurrency. Batches occupy slots for actual parallel execution units. Release existing sessions and use bounded backoff when capacity is full. Per-key errors such as `SESSIONS_PER_API_KEY_LIMIT_REACHED` do not permit bypassing account limits with another key.
+API tasks and temporary Headless Browser sessions share an account execution pool: 2 slots on Free, 10 on Hobby, 30 on Starter, and 80 on Pro. All API keys share these limits; more keys do not increase concurrency. Batches occupy slots for actual parallel execution units. Release existing sessions and use bounded backoff when capacity is full. Per-key errors such as `SESSIONS_PER_API_KEY_LIMIT_REACHED` do not permit bypassing account limits with another key.
 
 ## Concurrency Limits
 
 ### Cloud Browser Concurrency
 
-Each user account has a `runningLimit` — the maximum number of Cloud Browser sessions (in `starting`, `running`, or `stopping` state) that can be active at the same time. Free, Hobby, Starter, and Pro include 1, 3, 8, and 20 Cloud running slots respectively. This pool is separate from API / CDP concurrency.
+Each user account has a `runningLimit` — the maximum number of Cloud Browser sessions (in `starting`, `running`, or `stopping` state) that can be active at the same time. Free, Hobby, Starter, and Pro include 1, 3, 8, and 20 Cloud running slots respectively. This pool is separate from API / Headless Browser concurrency.
 
 You can inspect your current usage at any time via `GET /cloud-browsers`:
 

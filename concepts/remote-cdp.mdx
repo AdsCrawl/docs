@@ -1,15 +1,15 @@
 ---
-title: "Remote CDP: Connect Any CDP Client to a Cloud Browser"
-sidebarTitle: "Remote CDP"
-description: "Spin up a dedicated cloud Chromium session and connect to it with Playwright, Puppeteer, or raw CDP — fully managed, no infrastructure required."
+title: "Headless Browser: Automate a temporary session over CDP"
+sidebarTitle: "Headless Browser"
+description: "Use Playwright or Puppeteer to automate a temporary Chromium session over CDP. Live provides a read-only preview."
 ---
 
-Remote CDP gives you a dedicated, managed Chromium session that you connect to using any CDP-compatible automation library. Create a session through the API, receive a `cdpBaseUrl`, and pass it directly to `playwright.connectOverCDP()` or Puppeteer's `connect()`. From there, every Playwright or Puppeteer API you already know works exactly as it does locally — navigate, click, fill forms, intercept network requests, and extract data — while AdsCrawl handles the browser infrastructure, proxies, and fingerprinting.
+Headless Browser provides a temporary Chromium session for CDP automation. Its Live preview is read-only. To click or type in Live or reuse a saved profile, choose [Cloud Browser](/concepts/cloud-browsers).
 
 ## How it works
 
 <div itemScope itemType="https://schema.org/HowTo">
-  <span itemProp="name" hidden>Remote CDP: Connect Any CDP Client to a Cloud Browser</span>
+  <span itemProp="name" hidden>Headless Browser: Automate a temporary session over CDP</span>
 
   <Steps>
     <Step title="Create a session">
@@ -50,7 +50,7 @@ Remote CDP gives you a dedicated, managed Chromium session that you connect to u
       <div itemProp="step" itemScope itemType="https://schema.org/HowToStep">
         <span itemProp="name" hidden>Connect with Playwright or Puppeteer</span>
 
-        <p itemProp="text">Pass `cdpBaseUrl` directly to your automation library. No additional configuration is needed.</p>
+        <p itemProp="text">Use Playwright’s `chromium.connectOverCDP()` with the returned `cdpBaseUrl`. For Puppeteer, use [CDP discovery](/api-reference/cdp-sessions-version) to obtain the WebSocket URL.</p>
       </div>
 
       <CodeGroup>
@@ -125,10 +125,10 @@ Remote CDP gives you a dedicated, managed Chromium session that you connect to u
 
 ## Security model
 
-Remote CDP uses two separate tokens to protect your session:
+Use the session’s data token for CDP automation.
 
 - **Data token** — embedded in `cdpBaseUrl` and used for all CDP WebSocket connections and discovery requests. This token is long-lived (valid for the session lifetime) and scoped to read/control the browser over CDP.
-- **Control token** (`controlToken`) — a single-use token issued by `POST /cdp/live-token` for live interactive viewer access. It expires after **30 seconds** and can only be consumed once. Request a fresh control token each time you need to open the live viewer.
+- **Live preview** is read-only. It does not accept mouse or keyboard input.
 
 <Warning>
   Never put your data token or API key in client-side code, browser URLs accessible to end users, or public logs. Treat the data token with the same care as your API key.
@@ -145,23 +145,23 @@ Configure the session lifetime at creation time with two fields:
 
 Query active sessions with `GET /cdp/sessions` at any time, or delete a specific session with `DELETE /cdp/sessions/:sessionId`.
 
-## Remote CDP vs. Cloud Browsers
+## Headless Browser vs. Cloud Browser
 
-Remote CDP sessions are **temporary** — they hold no saved profile, and all browser state (cookies, local storage, history) is discarded when the session ends. Use Remote CDP when you need a stateful scripted session without long-term profile persistence.
+Headless Browser sessions are **temporary** — they hold no saved profile, and all browser state (cookies, local storage, history) is discarded when the session ends. Use Headless Browser when you need a stateful scripted session without long-term profile persistence.
 
-If you need to save a browser profile with cookies, fingerprint settings, and proxy configuration that persists across sessions, see [Cloud Browsers](/concepts/cloud-browsers) instead.
+Choose [Cloud Browser](/concepts/cloud-browsers) to keep a profile between runs. Use CDP for automation and Live for manual control of the same session.
 
 ## API reference
 
 <CardGroup cols={2}>
-  <Card title="CDP Sessions" icon="browser" href="/api-reference/cdp-sessions">
+  <Card title="Headless Browser CDP" icon="browser" href="/api-reference/cdp-sessions">
     Create, list, and delete dedicated CDP sessions.
   </Card>
-  <Card title="CDP Live Token" icon="key" href="/api-reference/cdp-live-token">
-    Issue a single-use control token for live interactive viewer access.
+  <Card title="Read-only Live preview" icon="eye" href="/api-reference/cdp-live-token">
+    See what you can preview and when to use Cloud Browser for manual input.
   </Card>
 </CardGroup>
 
 ## Billing and concurrency
 
-Remote CDP costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Remote CDP or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot. API tasks and temporary Remote CDP share account concurrency across all keys. Standard rotating proxies are included. See [credits and limits](/credits-and-limits).
+Headless Browser costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Headless Browser or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot. API tasks and Headless Browser sessions share account concurrency across all keys. Standard rotating proxies are included. See [credits and limits](/credits-and-limits).

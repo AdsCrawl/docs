@@ -4,13 +4,13 @@ sidebarTitle: "Schemas"
 description: "AdsCrawl 所有端点共享的可复用 Schema 参考定义，涵盖 browserSettings、proxy、fingerprint、cookies、waitFor、field 与 actions。在开始构建之前掌握这些共享类型，可帮助你一致且正确地配置浏览器任务、CDP 会话与云浏览器环境。"
 ---
 
-这些 schema 出现在多个 AdsCrawl 端点中。本页面将每个 schema 集中定义一次，避免在每个端点参考中重复。在开始构建之前理解 `browserSettings`、`fingerprint`、`proxy`、`cookies`、`waitFor`、`field` 和 `actions`，可以让你一致且正确地配置浏览器任务、CDP 会话和云浏览器。
+这些 schema 出现在多个 AdsCrawl 端点中。本页面将每个 schema 集中定义一次，避免在每个端点参考中重复。在开始构建之前理解 `browserSettings`、`fingerprint`、`proxy`、`cookies`、`waitFor`、`field` 和 `actions`，可以让你一致且正确地配置浏览器任务、Headless Browser 和 Cloud Browser。
 
 ---
 
 ## `browserSettings`
 
-在 CDP 会话和云浏览器之间共享的浏览器配置。省略地区时会使用随机可信代理；如果需要确定性路由，请显式传入 `GLOBAL`、地区代码或自定义 `proxy` 对象。
+在 Headless Browser 和 Cloud Browser之间共享的浏览器配置。省略地区时会使用随机可信代理；如果需要确定性路由，请显式传入 `GLOBAL`、地区代码或自定义 `proxy` 对象。
 
 <ParamField body="viewport" type="object">
   浏览器窗口大小。

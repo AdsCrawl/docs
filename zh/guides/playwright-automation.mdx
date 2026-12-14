@@ -1,10 +1,10 @@
 ---
-title: "通过远程 CDP 会话使用 Playwright 自动化浏览器"
-sidebarTitle: "Playwright Automation"
-description: "将 Playwright 或 Puppeteer 连接到远程 AdsCrawl 云浏览器，通过 CDP 运行完整的多步骤自动化，并走住宅代理。"
+title: "通过 CDP 使用 Playwright 操作 Headless Browser"
+sidebarTitle: "Playwright 自动化"
+description: "使用 Playwright 或 Puppeteer 通过 CDP 在 Headless Browser 临时会话中执行多步自动化任务。"
 ---
 
-通过 Chrome DevTools Protocol (CDP) 将 Playwright 或 Puppeteer 连接到专用云浏览器，以进行超越单页获取的多步骤自动化。AdsCrawl 在你配置的住宅代理后配置真实的 Chromium 实例，返回一个 `cdpBaseUrl` 供你直接连接，并且仅在会话处于活动状态时计费。
+Headless Browser 提供临时 Chromium 会话，通过 CDP 执行脚本，Live 仅供预览，无法手动点击或输入。要复用配置或在 Live 中人工接管，请使用 [Cloud Browser](/zh/concepts/cloud-browsers)。
 
 ## 完整自动化流程
 
@@ -47,7 +47,7 @@ description: "将 Playwright 或 Puppeteer 连接到远程 AdsCrawl 云浏览器
     读取 DOM 内容、截取屏幕截图、捕获网络响应，或导出 cookies 和存储，满足你的自动化需求。
   </Step>
   <Step title="关闭浏览器并删除会话">
-    调用 `browser.close()` 释放 Playwright 的连接，然后发送 `DELETE /cdp/sessions/:sessionId` 终止云浏览器并停止计费。
+    调用 `browser.close()` 释放 Playwright 的连接，然后发送 `DELETE /cdp/sessions/:sessionId` 结束 Headless Browser 会话并停止计费。
   </Step>
 </Steps>
 
@@ -154,7 +154,7 @@ requests.delete(
 
 ## 会话限制和 429 错误
 
-临时 Remote CDP 会话与 API 任务共享账号执行并发，所有 API Key 共用上限（Free 2、Hobby 10、Starter 30、Pro 80）。达到限制后尝试创建新会话将返回 `429`：
+临时 Headless Browser 会话与 API 任务共享账号执行并发，所有 API Key 共用上限（Free 2、Hobby 10、Starter 30、Pro 80）。达到限制后尝试创建新会话将返回 `429`：
 
 ```json
 {

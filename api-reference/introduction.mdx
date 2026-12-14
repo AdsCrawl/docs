@@ -4,7 +4,7 @@ sidebarTitle: "Introduction"
 description: "Base URL, authentication, JSON request bodies, credits consumption, common HTTP status codes, and links to all AdsCrawl API endpoint groups and schemas."
 ---
 
-The AdsCrawl REST API lets you render web pages, capture screenshots, extract SPA data, manage remote CDP sessions, and launch persistent cloud browsers programmatically. This page covers the base URL, how to authenticate, how credits are billed, common status codes, and where to find every endpoint group.
+The AdsCrawl REST API lets you render web pages, capture screenshots, extract SPA data, manage Headless Browser sessions, and launch persistent cloud browsers programmatically. This page covers the base URL, how to authenticate, how credits are billed, common status codes, and where to find every endpoint group.
 
 ## Base URL
 
@@ -36,12 +36,12 @@ content-type: application/json
 | Full-page screenshot | 10 credits / delivered image |
 | Standard automation template | 10 credits / delivered task |
 | Batch scraping | Page rate × delivered pages |
-| Remote CDP | 2 credits / minute, rounded up per instance |
+| Headless Browser | 2 credits / minute, rounded up per instance |
 | Cloud Browser | 20 credits / minute, rounded up per instance |
 
 Basic web fetch costs 1 credit per page; rendered page extraction costs 5; viewport screenshots cost 5 per image; full-page screenshots cost 10; standard automation templates cost 10 per task. Complex templates are quoted separately. Managed tasks reserve credits before execution and settle against actual delivery. A platform failure with no agreed result releases the reservation. Included internal CDP and retries are not charged again.
 
-Remote CDP costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Remote CDP or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot.
+Headless Browser costs 2 credits per minute; Cloud Browser costs 20. Each instance is timed from readiness until it stops and releases its resources, rounded up to whole minutes. A 90-second run costs 4 credits for Headless Browser or 40 for Cloud Browser. Waiting while running is billable. Connecting to Cloud Browser over CDP is billed once at the Cloud rate and uses only a Cloud running slot.
 
 ## Common status codes
 
@@ -70,12 +70,12 @@ The API uses standard HTTP response codes.
     Render HTML, capture screenshots, and extract SPA data with residential proxies and randomized fingerprints.
   </Card>
 
-  <Card title="Remote CDP" icon="terminal" href="/api-reference/cdp-sessions">
-    Create and manage remote Chrome DevTools Protocol sessions for low-level browser control.
+  <Card title="Headless Browser CDP" icon="terminal" href="/api-reference/cdp-sessions">
+    Run a temporary session over CDP. Live is read-only.
   </Card>
 
   <Card title="Cloud Browsers" icon="cloud" href="/api-reference/cloud-browsers-list">
-    Save, launch, start, and stop persistent cloud browser profiles with live interactive viewers.
+    Reuse a saved profile and combine CDP automation with manual control in Live.
   </Card>
 
   <Card title="Schemas" icon="code" href="/api-reference/schemas">

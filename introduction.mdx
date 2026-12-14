@@ -13,8 +13,8 @@ AdsCrawl exposes five core capabilities through a single base URL (`https://api.
 - **HTML extraction** — Fetch fully rendered HTML from any URL, or extract page/article Markdown and structured JSON configurable with a prompt and schema.
 - **Structured data extraction** — Pull specific fields from dynamic single-page apps using CSS selectors or intercepted network responses, with optional pre-built site templates for popular targets.
 - **Screenshots** — Capture a full-page PNG or isolate a single element with a CSS selector.
-- **Remote CDP** — Create a dedicated Chromium session and connect Playwright or Puppeteer over the Chrome DevTools Protocol for scripted, multi-step browser automation.
-- **Cloud Browsers** — Launch a persistent browser profile with your own proxy and cookies, view it live in the interactive viewer, stop it, and reuse the saved profile on your next run.
+- **Headless Browser** — Run a temporary Chromium session with Playwright or Puppeteer over CDP. Live is read-only.
+- **Cloud Browser** — Reuse a saved profile. Automate with CDP and take over the same browser manually in Live.
 
 ## Explore the docs
 
@@ -28,11 +28,11 @@ AdsCrawl exposes five core capabilities through a single base URL (`https://api.
   <Card title="Browser Tasks" icon="browser" href="/concepts/browser-tasks">
     HTML extraction, structured data, and screenshots — all synchronous, all proxied.
   </Card>
-  <Card title="Remote CDP" icon="plug" href="/concepts/remote-cdp">
-    Connect Playwright or Puppeteer to a remote browser over CDP for full automation.
+  <Card title="Headless Browser" icon="plug" href="/concepts/remote-cdp">
+    Automate a temporary session over CDP. Live is read-only.
   </Card>
   <Card title="Cloud Browsers" icon="cloud" href="/concepts/cloud-browsers">
-    Persistent profiles, live viewer, proxy-per-session, and reusable state.
+    Use a saved profile with CDP automation and manual control in Live.
   </Card>
   <Card title="API Reference" icon="code" href="/api-reference/html">
     Complete endpoint reference with request and response schemas.
@@ -47,7 +47,7 @@ Every AdsCrawl request follows the same pattern regardless of which API you use:
 2. **Browser renders the page** — AdsCrawl launches a Chromium instance, routes it through a residential proxy, injects any cookies or fingerprint settings you specified, and waits for the page to reach the load state you requested.
 3. **Get back your data** — HTML, Markdown, JSON or CDP session information is returned in the response. Screenshots return JSON with a public PNG URL; download it with a separate GET without your API key.
 
-For stateful workflows — scripted navigation, form submission, multi-step login flows — use the Remote CDP or Cloud Browser APIs, which keep the browser alive across multiple requests.
+Both browser products support CDP. Choose Headless Browser for a single task. Choose Cloud Browser if the task may need manual input in Live or a profile you can use again.
 
 <Note>
   Residential proxies are built into every request. You can route through a specific two-letter country code, use `GLOBAL` for dynamic region selection across 15 popular regions, or supply your own custom proxy. There is no separate proxy subscription required.

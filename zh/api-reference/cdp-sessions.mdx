@@ -1,12 +1,12 @@
 ---
-title: "创建 CDP 会话"
+title: "创建 Headless Browser CDP 会话"
 sidebarTitle: "创建会话"
-description: "启动一个专用的 Chromium 实例并返回一个带有嵌入式数据令牌的 CDP 基础 URL，用于经过身份验证的浏览器控制。"
+description: "启动临时 Chromium 会话并通过 CDP 连接，无需预先创建浏览器配置。"
 api: "POST /cdp/sessions"
 playground: "interactive"
 ---
 
-创建一个新的专用 CDP 会话。服务器会启动一个 Chromium 实例，应用你的 `browserSettings`，然后返回一个 `cdpBaseUrl`，你可以直接将其传递给 `playwright.connectOverCDP()` 或用于手动 CDP 发现。
+服务端应用 `browserSettings` 并返回 `cdpBaseUrl`。将返回的 `cdpBaseUrl` 传给 Playwright 的 `chromium.connectOverCDP()`。使用 Puppeteer 时，通过 [CDP 发现接口](/zh/api-reference/cdp-sessions-version) 获取 WebSocket 地址。Headless Browser 的 Live 仅供预览，脚本通过 CDP 操作浏览器。需要人工操作时，请使用 [Cloud Browser](/zh/guides/cloud-browser-sessions) 启动任务。
 
 <ParamField body="idleTimeoutMs" type="number">
   会话在空闲多长时间（毫秒）后被终止。高于服务器上限的值将被静默截断。
@@ -187,7 +187,7 @@ playground: "interactive"
 </ResponseField>
 
 <ResponseField name="cdpBaseUrl" type="string">
-  此会话的完整 base URL。直接传递给 `playwright.connectOverCDP()`。它已经包含作为查询参数的数据令牌：不要替换或追加你的 API 密钥。
+  此会话的完整 base URL。直接传递给 `chromium.connectOverCDP()`。它已经包含作为查询参数的数据令牌：不要替换或追加你的 API 密钥。
 </ResponseField>
 
 <Note>
@@ -258,4 +258,4 @@ curl -sS -X POST "https://api.adscrawl.net/cdp/sessions" \
 
 ## 计费与并发
 
-Remote CDP 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。 API 任务与临时 Remote CDP 共享账号并发，所有 Key 共用上限。标准动态代理已包含。详见[积分与限制](/zh/credits-and-limits)。
+Headless Browser 每分钟 2 积分，Cloud Browser 每分钟 20 积分。按实例从就绪到停止并释放资源计时，不足一分钟按一分钟计；运行 90 秒分别消耗 4 或 40 积分，运行中等待也计费。CDP 连接 Cloud Browser 仍只按 Cloud 费率计一次，并只占 Cloud 运行名额。API 任务与Headless Browser 临时会话共享账号并发，所有 Key 共用上限。标准动态代理已包含。详见[积分与限制](/zh/credits-and-limits)。
