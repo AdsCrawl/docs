@@ -10,7 +10,9 @@ These schemas appear across multiple AdsCrawl endpoints. Instead of repeating fi
 
 ## `browserSettings`
 
-Browser configuration shared across Headless Browser and Cloud Browser. Omitted regions use a random trusted proxy; explicitly pass `GLOBAL`, a region code, or a custom `proxy` object when you need deterministic routing.
+Headless Browser and Cloud Browser share these settings. If you omit both `countryCode` and `proxy`, a new Headless Browser session uses a random trusted proxy and a new cloud browser profile uses `GLOBAL`.
+
+When you [update a cloud browser profile](/api-reference/cloud-browsers-update), omitted fields keep their saved values, including the proxy settings if you omit both fields. Nested objects merge recursively and arrays are replaced in full. To switch to a managed region, send `countryCode`. To change a custom proxy, send the complete `proxy` object, including any required credentials.
 
 <ParamField body="viewport" type="object">
   Browser window size.
@@ -57,7 +59,7 @@ Browser configuration shared across Headless Browser and Cloud Browser. Omitted 
 </ParamField>
 
 <ParamField body="userAgentMode" type='"custom" | "random"'>
-  Set to `"random"` to let the server select a User-Agent from its library. Requests without a User-Agent default to `"random"`.
+  Set to `"random"` to let the server select a User-Agent from its library. On creation, this is the default when you omit the User-Agent. Updating unrelated profile settings preserves the existing User-Agent and fingerprint.
 </ParamField>
 
 <ParamField body="userAgentOs" type='"windows" | "macos" | "linux"'>

@@ -3,21 +3,45 @@ title: "更新浏览器配置"
 sidebarTitle: "更新浏览器配置"
 api: "PATCH /cloud-browsers/{id}"
 playground: "interactive"
-description: "修改备注、替换浏览器设置或网站登录列表；提交 browserSettings 时包含需要保留的全部可编辑设置。"
+description: "更新浏览器档案的备注、浏览器设置或网站登录账号。浏览器设置支持增量更新，未传入的字段保留原值。"
 authMethod: "key"
-keywords: ["cloud browsers", "profiles", "API"]
+keywords:
+  - "cloud browsers"
+  - "profiles"
+  - "API"
 ---
 
-至少提供 remark、browserSettings、accounts 之一，类型与创建接口一致。重命名时只需提供 remark。browserSettings 会整体替换，请提交需要保留的全部可编辑设置；accounts 会替换整个登录列表，[] 可清空。
+至少提供 `remark`、`browserSettings`、`accounts` 中的一项。仅重命名时只需提交 `remark`。配置变更在下次启动时生效，不影响当前运行中的会话。合并后的配置校验失败时，本次修改不会保存。
 
-<ParamField path="id" type="string" required>要更新的配置 UUID。</ParamField>
-<ParamField body="remark" type="string">备注，去除首尾空白后最多 255 个 Unicode 字符。</ParamField>
-<ParamField body="browserSettings" type="object">完整的可编辑浏览器设置；替换已有设置对象。字段见创建接口。</ParamField>
-<ParamField body="accounts" type="array">替换网站登录列表，最多 8 个；[] 清空。新增条目包含 domainName（网站 URL）、username、password。</ParamField>
+<ParamField path="id" type="string" required>
+  要更新的配置 UUID。
+</ParamField>
 
-成功返回 HTTP 200 和 `{"ok":true}`。空对象或非法字段返回 400；未知配置返回 404。设置格式见[创建配置](/zh/api-reference/cloud-browsers-create)。
+<ParamField body="remark" type="string">
+  备注，去除首尾空白后最多 255 个 Unicode 字符。
+</ParamField>
 
-## 请求与响应示例
+<ParamField body="browserSettings" type="object">
+  可选对象。只更新显式传入的字段。嵌套对象按字段递归合并，数组整体替换。字段允许的 `false`、`0` 和 `[]` 均会生效。
+
+  - **自定义代理** `proxy` 与**托管地区** `countryCode` 互斥。指定托管地区会移除原有自定义代理。指定自定义代理时须提供完整配置，不继承旧代理凭据。
+  - 仅修改其他设置时，原有 **UA 和指纹**保持不变。更换 `userAgent` 时会重新生成对应的 Client Hints，本次显式提供的值优先。
+  - 省略 `browserSettings.cookies` 会保留已保存的 **Cookie**，传入 `[]` 可清空。
+</ParamField>
+
+<ParamField body="accounts" type="array">
+  可选数组，与 `browserSettings` 同级。省略时保留原有网站登录账号，传入时整体替换账号列表，传入 `[]` 可清空。最多支持 8 个账号。新增账号需提供 `domainName`（网站 URL）、`username` 和 `password`。
+</ParamField>
+
+顶层请求体 `{}` 会返回 HTTP 400。`{"browserSettings": {}}` 是有效请求，返回 HTTP 200 并保留原有设置。其他字段的格式见[创建浏览器配置](/zh/api-reference/cloud-browsers-create)。
+
+## 认证
+
+所有请求使用 `https://api.adscrawl.net`，并在 `x-api-key` 请求头中提供有效的账号 API Key。仅提供控制台 Cookie 或会话 JWT 会返回 HTTP 401。运行示例前设置 `ADSCRAWL_API_KEY`。操作单个配置时，将 `BROWSER_ID` 设为创建或列表接口返回的 UUID。
+
+## 请求示例
+
+### 仅修改备注
 
 ```bash
 curl -X PATCH "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID" \
@@ -25,12 +49,38 @@ curl -X PATCH "https://api.adscrawl.net/cloud-browsers/$BROWSER_ID" \
   --data '{"remark":"weekly reports"}'
 ```
 
+### 仅切换托管代理地区
+
+将以下 JSON 作为 `PATCH /cloud-browsers/{id}` 的请求体，切换至美国托管代理。原有 UA、指纹和同步设置保持不变。若原先使用自定义代理，该代理配置会被移除。
+
+```json
+{
+  "browserSettings": {
+    "countryCode": "US"
+  }
+}
+```
+
+### 仅关闭历史记录同步
+
+向同一接口提交以下请求体，只关闭历史记录同步。已保存的 Cookie 和其他同步选项保持不变。
+
+```json
+{
+  "browserSettings": {
+    "dataSync": {
+      "history": false
+    }
+  }
+}
+```
+
+## 响应
+
+成功时返回 HTTP 200。
+
 ```json
 {"ok":true}
 ```
 
-## 认证
-
-所有请求使用 `https://api.adscrawl.net`，并在 `x-api-key` 请求头中提供有效的账号 API Key。仅提供控制台 Cookie 或会话 JWT 会返回 HTTP 401。运行示例前设置 `ADSCRAWL_API_KEY`；操作单个配置时，将 `BROWSER_ID` 设为创建或列表接口返回的 UUID。
-
-更新在下一次启动生效，不改变当前运行会话。browserSettings 内省略 cookies 会保留已保存 Cookie，传入空数组 cookies: [] 才会清除。
+无效的字段值会返回 HTTP 400。若同时传入 `countryCode` 和 `proxy`，接口会返回 `400 COUNTRY_PROXY_CONFLICT`。找不到指定档案时返回 HTTP 404。

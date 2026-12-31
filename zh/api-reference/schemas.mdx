@@ -10,7 +10,9 @@ description: "AdsCrawl 所有端点共享的可复用 Schema 参考定义，涵�
 
 ## `browserSettings`
 
-在 Headless Browser 和 Cloud Browser之间共享的浏览器配置。省略地区时会使用随机可信代理；如果需要确定性路由，请显式传入 `GLOBAL`、地区代码或自定义 `proxy` 对象。
+Headless Browser 和 Cloud Browser 共用这些设置。若同时省略 `countryCode` 和 `proxy`，新建的 Headless Browser 会话会使用随机可信代理，新建的云浏览器档案会使用 `GLOBAL`。
+
+[更新云浏览器档案](/zh/api-reference/cloud-browsers-update)时，未传入的字段保留原值。同时省略上述两个字段会保留原有代理设置。嵌套对象按字段递归合并，数组整体替换。切换至托管地区时传入 `countryCode`。更换自定义代理时需提交完整的 `proxy` 对象，包括所需的凭据。
 
 <ParamField body="viewport" type="object">
   浏览器窗口大小。
@@ -61,7 +63,7 @@ description: "AdsCrawl 所有端点共享的可复用 Schema 参考定义，涵�
 </ParamField>
 
 <ParamField body="userAgentMode" type='"custom" | "random"'>
-  设置为 `"random"` 可让服务器从其库中选择 User-Agent。未提供 User-Agent 的请求默认使用 `"random"`。
+  设为 `"random"` 时，服务器会从库中选择 User-Agent。创建时未提供 User-Agent 则默认使用 `"random"`。仅更新档案的其他设置时，原有 User-Agent 和指纹保持不变。
 </ParamField>
 
 <ParamField body="userAgentOs" type='"windows" | "macos" | "linux"'>

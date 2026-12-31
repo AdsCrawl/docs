@@ -70,7 +70,7 @@ fi
 # The stopped profile remains saved for your next task.
 ```
 
-超时不能证明浏览器已停止；重试前先查询同一配置。stopping 仍占并发名额。更新会替换提交的 browserSettings 对象或 accounts 列表；删除会永久移除已停止配置。
+超时不能证明浏览器已停止。重试前请查询同一配置。计费在首次接受停止请求时结束，运行名额在确认 `stopped` 后释放。删除操作会永久移除已停止的配置。
 
 ## CDP 与文件
 
@@ -78,4 +78,8 @@ fi
 
 持久浏览器支持 Playwright、Puppeteer 或原始 CDP，每会话最多 4 个连接。[文件传输](/zh/guides/cloud-browser-cdp-files)使用连接级租约。关闭查看器或断开 CDP 不会停止浏览器，结束后须调用 stop 并确认 stopped。
 
-更新配置使用 `PATCH /cloud-browsers/{id}`，下一次启动生效。`browserSettings` 整体替换，但省略 `cookies` 会保留已有 Cookie，`cookies: []` 会清空。没有指定代理或地区时使用 GLOBAL。计费在首次接受 stop 时结束，运行名额在确认 stopped 后释放。
+## 更新已保存的配置
+
+使用 [`PATCH /cloud-browsers/{id}`](/zh/api-reference/cloud-browsers-update) 单独修改字段，变更在下次启动时生效。例如，提交 `{"browserSettings":{"dataSync":{"history":false}}}` 只关闭历史记录同步，其他同步选项和代理设置保持不变。
+
+嵌套设置按字段递归合并。更换自定义代理时需提交完整配置。`browserSettings.cookies` 和顶层的 `accounts` 等数组会整体替换。省略相应字段可保留原列表，传入 `[]` 可清空。

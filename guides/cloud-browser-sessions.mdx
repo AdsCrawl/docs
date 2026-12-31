@@ -101,7 +101,7 @@ fi
 # The stopped profile remains saved for your next task.
 ```
 
-A timeout does not confirm that a browser has stopped. Check the same profile before retrying. A stopping session still occupies a running slot. Update replaces the supplied browserSettings object or accounts list; Delete permanently removes a stopped profile.
+A timeout does not confirm that a browser has stopped. Check the same profile before retrying. Billing ends when the stop request is first accepted. The session still occupies a running slot until its status is `stopped`. Delete permanently removes a stopped profile.
 
 ## CDP and files
 
@@ -130,4 +130,8 @@ Start defaults to includeCdp: true and returns the signed WebSocket URL in runti
 
 Persistent browsers support Playwright, Puppeteer or raw CDP, with up to four connections per session. [File transfers](/guides/cloud-browser-cdp-files) use a per-connection lease. Closing the viewer or disconnecting CDP does not stop the browser; call stop and confirm stopped when finished.
 
-Update the profile with `PATCH /cloud-browsers/{id}`; changes apply on the next start. `browserSettings` replaces the settings object, except omitted `cookies` are retained and `cookies: []` clears them. With no proxy or region, the profile uses GLOBAL. Billing ends when stop is first accepted; the running slot is released when stopped is confirmed.
+## Update a saved profile
+
+Use [`PATCH /cloud-browsers/{id}`](/api-reference/cloud-browsers-update) to change individual fields. Settings take effect on the next start. Sending `{"browserSettings":{"dataSync":{"history":false}}}` turns off history sync and preserves the other sync options and proxy settings.
+
+Nested settings merge recursively. Supply a complete configuration when changing a custom proxy. Arrays such as `browserSettings.cookies` and top-level `accounts` replace the entire list. Omit either field to keep its entries or send `[]` to clear them.

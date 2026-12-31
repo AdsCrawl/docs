@@ -79,7 +79,9 @@ Start 会等待浏览器达到 `running` 状态后返回 `200`。如果请求超
 
 在创建或更新时保存 `browserSettings.countryCode` 或 `browserSettings.proxy`。Start 使用 `{}` 复用配置，可选传入 `includeCdp`，以及与当前 API key 匹配的 `apiKeyId`。临时代理等覆盖字段不会修改保存的配置。自定义代理的用户名和密码使用独立字段。
 
-Update 中提供的 `browserSettings` 会替换原设置，必须带上希望保留的可编辑字段；其中省略 `cookies` 会保留已保存的 Cookie，`cookies: []` 会清空；其他希望保留的设置仍须一并提交。`accounts` 数组会替换保存的登录列表。删除操作会永久删除已停止的配置和保存的数据。
+[更新浏览器配置](/zh/api-reference/cloud-browsers-update)时，`browserSettings` 只更新传入的字段。嵌套对象递归合并，数组整体替换。更换自定义代理时需提供完整配置。省略 `browserSettings.cookies` 和顶层的 `accounts` 可保留已保存的 Cookie 和登录账号。将其中任一字段设为 `[]` 可清空对应列表。
+
+[删除浏览器配置](/zh/api-reference/cloud-browsers-delete)会永久删除已停止的配置和保存的数据。
 
 ## 积分计费
 

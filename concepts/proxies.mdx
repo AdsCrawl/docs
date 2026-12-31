@@ -44,7 +44,9 @@ Supported country codes include:
 </Tip>
 
 <Note>
-  For Cloud Browsers, save either `browserSettings.countryCode` or `browserSettings.proxy` on Create or Update. Neither supplied means GLOBAL. Start with an API key and `{}` to reuse saved settings. Session/JWT authentication does not replace the API key for these profile-management endpoints.
+  For Cloud Browsers, omitting both `browserSettings.countryCode` and `browserSettings.proxy` on creation selects `GLOBAL`. On [update](/api-reference/cloud-browsers-update), omitting both keeps the current proxy settings. Set `countryCode` to remove a custom proxy and use a managed region. To change a custom proxy, send a complete `proxy` object without `countryCode`. The API does not reuse previous credentials.
+
+  Start with an API key and `{}` to reuse saved settings. Session/JWT authentication does not replace the API key for these profile-management endpoints.
 </Note>
 
 ### `proxy` — bring your own proxy

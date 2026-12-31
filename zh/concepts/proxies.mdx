@@ -44,7 +44,9 @@ description: "每个 AdsCrawl 浏览器都通过代理运行。了解如何使�
 </Tip>
 
 <Note>
-  云浏览器在创建或更新配置时保存 `browserSettings.countryCode` 或 `browserSettings.proxy`，两者互斥；均省略时使用 GLOBAL。启动使用 API key 和空对象 `{}`，复用保存的设置。Session/JWT 不能代替这些配置管理接口的 API key。
+  创建云浏览器时，若同时省略 `browserSettings.countryCode` 和 `browserSettings.proxy`，默认使用 `GLOBAL`。[更新配置](/zh/api-reference/cloud-browsers-update)时，同时省略这两个字段会保留原有代理设置。指定 `countryCode` 会移除自定义代理并切换到托管地区。更换自定义代理时，请提交完整的 `proxy` 对象并省略 `countryCode`。接口不会继承旧代理凭据。
+
+  启动时使用 API Key 和空对象 `{}` 复用保存的设置。Session/JWT 不能代替这些配置管理接口的 API Key。
 </Note>
 
 ### `proxy` - 使用你自己的代理
